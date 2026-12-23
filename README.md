@@ -2,12 +2,12 @@
 
 Notícias de política dos principais jornais brasileiros em um só lugar, com aviso no celular.
 
-> **Em construção.** O projeto está planejado, mas o código ainda não foi escrito. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
+> **Em construção.** Os models e controllers estão prontos; coleta, API e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
 
 ## Como funciona
 
 ```
-RSS dos jornais -> coletor -> PostgreSQL -> webhook -> Telegram -> celular
+RSS dos jornais -> coletor -> Supabase   -> webhook -> Telegram -> celular
                                   |                                  | toque
                                   +---> API ---> site <--------------+
 ```
@@ -20,7 +20,7 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 ## Tecnologias
 
-- **Backend:** Python, FastAPI, SQLAlchemy e PostgreSQL
+- **Backend:** Python, FastAPI e supabase-py
 - **Frontend:** React, TypeScript e Vite
 - **Notificações:** bot e canal do Telegram
 - **Hospedagem:** Vercel (site), Render (API e coletor) e Supabase (banco)
@@ -30,21 +30,29 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/models` | Tabelas do banco |
+| `src/models` | Dados que vêm do banco |
 | `src/controllers` | Classes que consultam e gravam no banco |
 | `src/schemas` | Formatos das respostas HTTP |
 | `src/services` | Rotas da API, agregadas em `src/main.py` |
 | `src/jobs` | Coleta dos feeds e envio dos webhooks |
+| `supabase` | Scripts SQL |
 | `tests` | Testes |
 | `web` | Site |
 
 ## Como rodar
 
-Estes comandos passarão a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker e o Node.js instalados.
+Hoje só os testes rodam:
+
+```bash
+uv sync
+uv run pytest
+```
+
+Os comandos abaixo passarão a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker, o Node.js e um projeto no Supabase.
 
 ```bash
 cp .env.example .env
-docker compose up --build        # banco e API
+docker compose up --build        # API
 
 # em outro terminal
 npm --prefix web install
