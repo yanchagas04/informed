@@ -7,14 +7,14 @@ Notícias de política dos principais jornais brasileiros em um só lugar, com a
 ## Como funciona
 
 ```
-RSS dos jornais -> coletor -> PostgreSQL -> webhook -> ntfy -> celular
-                                  |                              | toque
-                                  +---> API ---> site <----------+
+RSS dos jornais -> coletor -> PostgreSQL -> webhook -> Telegram -> celular
+                                  |                                  | toque
+                                  +---> API ---> site <--------------+
 ```
 
 1. O servidor consulta os feeds do G1, Estadão, Folha e O Antagonista.
-2. As notícias novas são gravadas e enviadas por webhook ao [ntfy](https://ntfy.sh), um aplicativo gratuito de notificações para Android e iPhone.
-3. O toque na notificação abre a notícia no site, com o link para a matéria original.
+2. As notícias novas são gravadas e enviadas por webhook ao Telegram, onde um bot as publica em um canal público.
+3. Quem segue o canal recebe a notificação. O botão "Ver notícia" abre a página no site, com o link para a matéria original.
 
 No site também é possível filtrar as notícias por jornal e por palavra-chave.
 
@@ -22,8 +22,9 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 - **Backend:** Python, FastAPI, SQLAlchemy e PostgreSQL
 - **Frontend:** React, TypeScript e Vite
-- **Notificações:** ntfy
-- **Ambiente:** Docker Compose
+- **Notificações:** bot e canal do Telegram
+- **Hospedagem:** Vercel (site), Render (API e coletor) e Supabase (banco)
+- **Desenvolvimento:** Docker Compose
 
 ## Estrutura
 
@@ -39,12 +40,18 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 ## Como rodar
 
-Estes comandos passarão a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker instalado.
+Estes comandos passarão a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker e o Node.js instalados.
 
 ```bash
 cp .env.example .env
-docker compose up --build
+docker compose up --build        # banco e API
+
+# em outro terminal
+npm --prefix web install
+npm --prefix web run dev         # site
 ```
+
+Para receber as notificações, crie um bot com o [@BotFather](https://t.me/BotFather), adicione-o como administrador de um canal seu e preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` no `.env`. Sem o token, as mensagens aparecem apenas no log.
 
 ## Próximos passos
 
