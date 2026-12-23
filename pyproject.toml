@@ -1,20 +1,37 @@
 [project]
 name = "informed"
 version = "0.1.0"
-description = "Add your description here"
+description = "Notícias de política com aviso no Telegram"
 readme = "README.md"
 authors = [
     { name = "Yan Campêlo das Chagas", email = "yanchagas2004@gmail.com" }
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "selenium>=4.55.0",
-    "webhooks>=0.4.2",
+    "pydantic-settings>=2.16.4",
+    "supabase>=2.34.3",
 ]
 
-[project.scripts]
-informed = "informed:main"
+[tool.uv]
+package = false
 
-[build-system]
-requires = ["uv_build>=0.14.0,<0.15.0"]
-build-backend = "uv_build"
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+# A pasta supabase/ guarda SQL; o import "supabase" é a biblioteca.
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["src"]
+known-third-party = ["supabase"]
