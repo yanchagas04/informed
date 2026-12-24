@@ -20,7 +20,7 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 ## Tecnologias
 
-- **Backend:** Python, FastAPI e supabase-py
+- **Backend:** Python, FastAPI, SQLModel e PostgreSQL
 - **Frontend:** React, TypeScript e Vite
 - **Notificações:** bot e canal do Telegram
 - **Hospedagem:** Vercel (site), Render (API e coletor) e Supabase (banco)
@@ -30,7 +30,7 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 | Pasta | Conteúdo |
 |---|---|
-| `src/models` | Dados que vêm do banco |
+| `src/models` | Tabelas do banco |
 | `src/controllers` | Classes que consultam e gravam no banco |
 | `src/schemas` | Formatos das respostas HTTP |
 | `src/services` | Rotas da API, agregadas em `src/main.py` |
@@ -45,6 +45,7 @@ Hoje só os testes rodam:
 
 ```bash
 uv sync
+docker compose up -d --wait db-test   # Postgres descartável dos testes
 uv run pytest
 ```
 
