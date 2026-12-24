@@ -1,22 +1,15 @@
 from datetime import datetime
 
-from supabase import Client
+from sqlalchemy import or_, tuple_
+from sqlalchemy.dialects.postgresql import insert
+from sqlmodel import Session, col, select
 
-from src.models.article import Article, NewArticle
-
-
-def _quote_pattern(term: str) -> str:
-    """Monta o valor de um ilike dentro de or=(...), tratando o texto como literal."""
-    # O PostgREST converte * em % e não há como escapá-lo, então ele é descartado.
-    term = term.replace("*", "")
-    pattern = term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    quoted = f"%{pattern}%".replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{quoted}"'
+from src.models import Article, Delivery, NewArticle, Source
 
 
 class ArticleController:
-    def __init__(self, client: Client) -> None:
-        self.client = client
+    def __init__(self, session: Session) -> None:
+        self.session = session
 
     def search(
         self,
@@ -29,60 +22,55 @@ class ArticleController:
 
         `cursor` é o par (published_at, id) da última notícia da página anterior.
         """
-        join = "!inner" if source else ""
-        query = self.client.table("articles").select(f"*, source:sources{join}(slug, name)")
+        query = select(Article)
+
         if source:
-            query = query.eq("source.slug", source)
-        if q and q.replace("*", "").strip():
-            pattern = _quote_pattern(q.strip())
-            query = query.or_(f"title.ilike.{pattern},summary.ilike.{pattern}")
-        if cursor:
-            published_at, article_id = cursor
-            moment = f'"{published_at.isoformat()}"'
-            query = query.or_(
-                f"published_at.lt.{moment},and(published_at.eq.{moment},id.lt.{int(article_id)})"
+            query = query.join(Source).where(Source.slug == source)
+        if q and q.strip():
+            term = q.strip()
+            query = query.where(
+                or_(
+                    col(Article.title).icontains(term, autoescape=True),
+                    col(Article.summary).icontains(term, autoescape=True),
+                )
             )
-        response = (
-            query.order("published_at", desc=True).order("id", desc=True).limit(limit).execute()
-        )
-        return [Article.model_validate(row) for row in response.data]
+        if cursor:
+            # Só o que vem depois da última notícia já mostrada.
+            query = query.where(tuple_(col(Article.published_at), col(Article.id)) < cursor)
+
+        query = query.order_by(col(Article.published_at).desc(), col(Article.id).desc())
+        return list(self.session.exec(query.limit(limit)).all())
 
     def get(self, article_id: int) -> Article | None:
-        response = (
-            self.client.table("articles")
-            .select("*, source:sources(slug, name)")
-            .eq("id", article_id)
-            .maybe_single()
-            .execute()
-        )
-        return Article.model_validate(response.data) if response else None
+        return self.session.get(Article, article_id)
 
     def get_many(self, article_ids: list[int]) -> list[Article]:
-        if not article_ids:
-            return []
-        response = (
-            self.client.table("articles")
-            .select("*, source:sources(slug, name)")
-            .in_("id", article_ids)
-            .order("published_at", desc=True)
-            .execute()
+        query = (
+            select(Article)
+            .where(col(Article.id).in_(article_ids))
+            .order_by(col(Article.published_at).desc())
         )
-        return [Article.model_validate(row) for row in response.data]
+        return list(self.session.exec(query).all())
 
     def save_new(self, source_id: int, articles: list[NewArticle], notify: bool) -> list[Article]:
         """Grava as notícias ainda desconhecidas e devolve apenas elas.
 
-        A função save_articles cria a entrega na mesma transação, o que a API REST
-        do Supabase não permite fazer com duas chamadas separadas.
+        As notícias e o aviso pendente são gravados na mesma transação.
         """
         if not articles:
             return []
-        response = self.client.rpc(
-            "save_articles",
-            {
-                "p_source_id": source_id,
-                "p_articles": [article.model_dump(mode="json") for article in articles],
-                "p_notify": notify,
-            },
-        ).execute()
-        return [Article.model_validate(row) for row in response.data]
+
+        statement = (
+            insert(Article)
+            .values([article.model_dump() | {"source_id": source_id} for article in articles])
+            .on_conflict_do_nothing(index_elements=["url"])
+            .returning(Article)
+        )
+        saved = list(self.session.scalars(statement).all())
+
+        if saved and notify:
+            oldest_first = sorted(saved, key=lambda a: (a.published_at, a.id))
+            self.session.add(Delivery(payload={"article_ids": [a.id for a in oldest_first]}))
+
+        self.session.commit()
+        return saved

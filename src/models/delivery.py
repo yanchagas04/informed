@@ -1,6 +1,9 @@
+from datetime import datetime
 from enum import StrEnum
 
-from pydantic import AwareDatetime, BaseModel
+from sqlalchemy import BigInteger, DateTime, String, func
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlmodel import Field, SQLModel
 
 
 class DeliveryStatus(StrEnum):
@@ -9,18 +12,24 @@ class DeliveryStatus(StrEnum):
     FAILED = "failed"
 
 
-class DeliveryPayload(BaseModel):
-    article_ids: list[int]
+def _now_column() -> dict[str, object]:
+    return {"server_default": func.now()}
 
 
-class Delivery(BaseModel):
-    """Linha da tabela deliveries."""
+class Delivery(SQLModel, table=True):
+    """Aviso a enviar. O payload é {"article_ids": [...]}."""
 
-    id: int
-    payload: DeliveryPayload
-    status: DeliveryStatus
-    attempts: int
-    next_attempt_at: AwareDatetime
+    __tablename__ = "deliveries"
+
+    id: int | None = Field(default=None, primary_key=True, sa_type=BigInteger)
+    payload: dict[str, list[int]] = Field(sa_type=JSONB)
+    status: DeliveryStatus = Field(default=DeliveryStatus.PENDING, sa_type=String)
+    attempts: int = 0
+    next_attempt_at: datetime | None = Field(
+        default=None, sa_type=DateTime(timezone=True), sa_column_kwargs=_now_column()
+    )
     last_error: str | None = None
-    created_at: AwareDatetime
-    sent_at: AwareDatetime | None = None
+    created_at: datetime | None = Field(
+        default=None, sa_type=DateTime(timezone=True), sa_column_kwargs=_now_column()
+    )
+    sent_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

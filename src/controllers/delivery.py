@@ -1,57 +1,42 @@
 from datetime import UTC, datetime
 
-from supabase import Client
+from sqlmodel import Session, col, select
 
-from src.models.delivery import Delivery, DeliveryStatus
+from src.models import Delivery, DeliveryStatus
 
 
 class DeliveryController:
-    def __init__(self, client: Client) -> None:
-        self.client = client
+    def __init__(self, session: Session) -> None:
+        self.session = session
 
     def list_due(self, limit: int = 50) -> list[Delivery]:
         """Entregas pendentes cujo horário de envio já chegou."""
-        response = (
-            self.client.table("deliveries")
-            .select("*")
-            .eq("status", DeliveryStatus.PENDING.value)
-            .lte("next_attempt_at", datetime.now(UTC).isoformat())
-            .order("id")
+        query = (
+            select(Delivery)
+            .where(Delivery.status == DeliveryStatus.PENDING)
+            .where(col(Delivery.next_attempt_at) <= datetime.now(UTC))
+            .order_by(col(Delivery.id))
             .limit(limit)
-            .execute()
         )
-        return [Delivery.model_validate(row) for row in response.data]
+        return list(self.session.exec(query).all())
 
     def mark_sent(self, delivery: Delivery) -> None:
-        self._update(
-            delivery.id,
-            {
-                "status": DeliveryStatus.SENT.value,
-                "attempts": delivery.attempts + 1,
-                "sent_at": datetime.now(UTC).isoformat(),
-                "last_error": None,
-            },
-        )
+        delivery.status = DeliveryStatus.SENT
+        delivery.sent_at = datetime.now(UTC)
+        delivery.last_error = None
+        self._save_attempt(delivery)
 
     def mark_retry(self, delivery: Delivery, error: str, next_attempt_at: datetime) -> None:
-        self._update(
-            delivery.id,
-            {
-                "attempts": delivery.attempts + 1,
-                "next_attempt_at": next_attempt_at.isoformat(),
-                "last_error": error,
-            },
-        )
+        delivery.next_attempt_at = next_attempt_at
+        delivery.last_error = error
+        self._save_attempt(delivery)
 
     def mark_failed(self, delivery: Delivery, error: str) -> None:
-        self._update(
-            delivery.id,
-            {
-                "status": DeliveryStatus.FAILED.value,
-                "attempts": delivery.attempts + 1,
-                "last_error": error,
-            },
-        )
+        delivery.status = DeliveryStatus.FAILED
+        delivery.last_error = error
+        self._save_attempt(delivery)
 
-    def _update(self, delivery_id: int, values: dict[str, str | int | None]) -> None:
-        self.client.table("deliveries").update(values).eq("id", delivery_id).execute()
+    def _save_attempt(self, delivery: Delivery) -> None:
+        delivery.attempts += 1
+        self.session.add(delivery)
+        self.session.commit()

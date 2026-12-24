@@ -18,7 +18,7 @@ O Informed reúne notícias de política de jornais brasileiros e avisa as pesso
 Marque cada etapa ao concluí-la.
 
 - [x] 1. Base: `pyproject.toml`, `config.py`, `database.py`
-- [x] 2. Models, controllers e função SQL `save_articles`
+- [x] 2. Models e controllers com SQLModel
 - [ ] 3. Coletor RSS
 - [ ] 4. Webhook para o Telegram
 - [ ] 5. API: schemas, services, `main.py` e rota de coleta
@@ -31,8 +31,8 @@ Marque cada etapa ao concluí-la.
 src/
   main.py        cria o app FastAPI e agrega os routers de services/
   config.py      configuração lida de variáveis de ambiente
-  database.py    cliente do Supabase
-  models/        linhas do banco (Pydantic)
+  database.py    engine e sessão do banco
+  models/        tabelas do banco (SQLModel)
   controllers/   classes que acessam o banco
   schemas/       formatos das respostas HTTP (Pydantic)
   services/      rotas da API (APIRouter), um arquivo por assunto
@@ -56,8 +56,8 @@ requisição -> services -> controllers -> models -> banco
 
 | Pasta | Faz | Não faz |
 |---|---|---|
-| `models/` | Descreve os dados que vêm do banco | Consultas, HTTP |
-| `controllers/` | Lê e grava no banco; recebe o cliente no construtor e devolve models | Importar FastAPI ou schemas |
+| `models/` | Define tabelas e relações | Consultas, HTTP |
+| `controllers/` | Lê e grava no banco; recebe a sessão no construtor e devolve models | Importar FastAPI ou schemas |
 | `schemas/` | Define o formato das respostas | Acessar o banco |
 | `services/` | Valida parâmetros, chama o controller, devolve o schema | Consultar o banco direto |
 | `jobs/` | Coleta feeds e envia webhooks, usando os controllers para o banco | Definir rotas |
@@ -66,7 +66,7 @@ Todo acesso ao banco passa por um controller, inclusive o dos jobs. Todo router 
 
 ## Stack
 
-- **Backend:** Python 3.12, uv, FastAPI, supabase-py, pydantic-settings, httpx e feedparser.
+- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx e feedparser.
 - **Frontend:** React, TypeScript, Vite, React Router e TanStack Query.
 - **Infra:** Supabase, Telegram, Render, Vercel e Docker Compose.
 - **Qualidade:** pytest e ruff.
@@ -79,6 +79,7 @@ Cada comando passa a funcionar quando a etapa correspondente estiver pronta.
 uv sync                                  # instala as dependências
 uv run uvicorn src.main:app --reload     # API em desenvolvimento
 uv run python -m src.jobs.collector      # uma rodada de coleta e envio
+docker compose up -d --wait db-test      # Postgres dos testes
 uv run pytest                            # testes
 uv run ruff check . && uv run ruff format .
 npm --prefix web run dev                 # site em desenvolvimento
@@ -90,13 +91,14 @@ Antes de dar uma tarefa por concluída, rode os testes e o ruff. Se mexeu em `we
 
 ## Banco
 
-O banco é o Postgres do Supabase, acessado **pela biblioteca `supabase` (supabase-py)**. Não use SQLAlchemy, Alembic nem conexão direta.
+O banco é o Postgres do Supabase, acessado **direto, com SQLModel** (SQLAlchemy + psycopg 3), pela string de `DATABASE_URL`. Não use a biblioteca `supabase` nem a API REST.
 
-- O cliente vem de `src.database.get_client()` e é injetado no construtor dos controllers.
-- `SUPABASE_KEY` é a chave secreta (ou `service_role`). Ela ignora o RLS: use só no backend.
-- O RLS fica ligado e sem políticas, para a chave pública não acessar nada.
-- A API REST não faz transação entre chamadas. O que precisa ser atômico vira função SQL chamada por `rpc`, como `save_articles`.
-- Mudança de esquema é um novo script numerado em `supabase/`, rodado no SQL Editor. Tabelas e funções novas precisam de `grant` para `service_role`.
+- No Supabase, use a string do *session pooler* (porta 5432): a conexão direta é IPv6.
+- `src.database.get_session()` fornece a sessão, injetada no construtor dos controllers. Quem faz `commit` é o controller.
+- O que precisa ser atômico vai na mesma transação, como notícias e entrega em `save_new`.
+- Escreva consultas com `select()` e os models, não com SQL em texto.
+- O RLS fica ligado e sem políticas, para a API pública do Supabase não acessar nada. A conexão do backend é dona das tabelas e não é afetada.
+- Mudança de esquema é um novo script numerado em `supabase/`, rodado no SQL Editor, junto com a mudança no model. Não use `create_all`.
 - Datas são gravadas em UTC, com fuso.
 
 Tabelas:
@@ -104,7 +106,7 @@ Tabelas:
 - `articles`: fonte, título, resumo, URL (única), imagem, data de publicação e data de coleta.
 - `deliveries`: `payload` (`{"article_ids": [...]}`), status, tentativas e próxima tentativa. A mensagem é montada no momento do envio.
 
-Os dois primeiros scripts (tabelas e fontes) foram rodados direto no Supabase e ainda não estão no repositório. Em `supabase/` está o `03_save_articles.sql`.
+`supabase/01_schema.sql` e `02_sources.sql` já foram aplicados no Supabase. Os testes montam o banco com esses mesmos arquivos.
 
 ## Fontes RSS
 
@@ -172,8 +174,8 @@ Variáveis de ambiente:
 
 | Variável | Uso |
 |---|---|
-| `SUPABASE_URL` | Endereço do projeto no Supabase |
-| `SUPABASE_KEY` | Chave secreta do projeto |
+| `DATABASE_URL` | String de conexão do Postgres (session pooler) |
+| `TEST_DATABASE_URL` | Opcional: Postgres local dos testes |
 | `SITE_URL` | Endereço do site: links das mensagens e origem liberada no CORS |
 | `TELEGRAM_BOT_TOKEN` | Token do bot, criado no @BotFather |
 | `TELEGRAM_CHAT_ID` | Canal, como `@nome_do_canal` |
@@ -208,7 +210,7 @@ O endereço da API vem de `VITE_API_URL`.
 - Código, nomes de tabelas e rotas da API em inglês. Textos do site, documentação e rotas do site em português.
 - Anotações de tipo em todas as funções Python; TypeScript sem `any`.
 - Um arquivo por entidade, com o mesmo nome em cada camada: `models/article.py`, `controllers/article.py`, `schemas/article.py`, `services/article.py`.
-- Testes não acessam a internet: use as amostras de `tests/fixtures/`. Nos testes, o HTTP do Supabase é interceptado (`tests/conftest.py`); eles nunca apontam para o projeto real.
+- Testes não acessam a internet: use as amostras de `tests/fixtures/`. Os testes de banco usam um Postgres local (`tests/conftest.py`); eles nunca leem `DATABASE_URL`.
 - Configurações e segredos vêm do ambiente. Nunca grave tokens ou senhas no código; ao criar uma variável, inclua-a em `.env.example`.
 - Não faça commit nem push sem pedido.
 - Se uma mudança contrariar este arquivo, atualize-o na mesma tarefa.
