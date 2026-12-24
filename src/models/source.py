@@ -1,16 +1,17 @@
 from datetime import datetime
 
-from pydantic import BaseModel
+from sqlalchemy import BigInteger, DateTime
+from sqlmodel import Field, SQLModel
 
 
-class Source(BaseModel):
-    """Linha da tabela sources."""
+class Source(SQLModel, table=True):
+    __tablename__ = "sources"
 
-    id: int
-    slug: str
+    id: int | None = Field(default=None, primary_key=True, sa_type=BigInteger)
+    slug: str = Field(unique=True)
     name: str
     url: str
     etag: str | None = None
     last_modified: str | None = None
-    last_fetched_at: datetime | None = None
+    last_fetched_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     last_error: str | None = None

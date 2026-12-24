@@ -1,45 +1,59 @@
-from collections.abc import Callable
+"""Os testes usam um Postgres de verdade, em um banco temporário criado e apagado aqui.
 
-import httpx
+Nunca leem DATABASE_URL, para não haver risco de tocar no Supabase.
+"""
+
+import os
+import uuid
+from collections.abc import Iterator
+from pathlib import Path
+
 import pytest
-from supabase import Client, ClientOptions, create_client
+from sqlalchemy import Engine, make_url, text
+from sqlmodel import Session
+
+from src.database import build_engine
+
+SCRIPTS = sorted((Path(__file__).parent.parent / "supabase").glob("*.sql"))
+SERVER_URL = os.getenv("TEST_DATABASE_URL", "postgresql://postgres:test@127.0.0.1:54329/postgres")
 
 
-class FakeSupabase:
-    """Cliente real do Supabase com o HTTP interceptado: nada sai para a internet."""
+@pytest.fixture(scope="session")
+def engine() -> Iterator[Engine]:
+    url = make_url(SERVER_URL)
+    if url.host not in {"localhost", "127.0.0.1"}:
+        pytest.exit("TEST_DATABASE_URL precisa apontar para um Postgres local.")
 
-    def __init__(self) -> None:
-        self.requests: list[httpx.Request] = []
-        self.responses: list[httpx.Response] = []
-        http = httpx.Client(transport=httpx.MockTransport(self._handle))
-        self.client: Client = create_client(
-            "http://supabase.test", "sb_secret_test", ClientOptions(httpx_client=http)
+    name = f"informed_test_{uuid.uuid4().hex[:8]}"
+    server = build_engine(SERVER_URL).execution_options(isolation_level="AUTOCOMMIT")
+    with server.connect() as connection:
+        connection.execute(text(f"create database {name}"))
+
+    engine = build_engine(url.set(database=name).render_as_string(hide_password=False))
+    # O mesmo SQL aplicado no Supabase: se os models divergirem dele, os testes falham.
+    raw = engine.raw_connection()
+    try:
+        for script in SCRIPTS:
+            raw.cursor().execute(script.read_text())
+        raw.commit()
+    finally:
+        raw.close()
+
+    yield engine
+
+    engine.dispose()
+    with server.connect() as connection:
+        connection.execute(text(f"drop database {name}"))
+    server.dispose()
+
+
+@pytest.fixture
+def session(engine: Engine) -> Iterator[Session]:
+    """Banco sem notícias nem entregas, com os jornais dos scripts."""
+    with engine.begin() as connection:
+        connection.execute(text("truncate articles, deliveries restart identity"))
+        connection.execute(
+            text("update sources set etag = null, last_fetched_at = null, last_error = null")
         )
-
-    def _handle(self, request: httpx.Request) -> httpx.Response:
-        self.requests.append(request)
-        return self.responses.pop(0) if self.responses else httpx.Response(200, json=[])
-
-
-@pytest.fixture
-def fake() -> FakeSupabase:
-    return FakeSupabase()
-
-
-@pytest.fixture
-def article_row() -> Callable[..., dict[str, object]]:
-    def build(**changes: object) -> dict[str, object]:
-        row: dict[str, object] = {
-            "id": 1,
-            "source_id": 1,
-            "title": "Título",
-            "summary": "",
-            "url": "https://example.com/1",
-            "image_url": None,
-            "published_at": "2026-12-22T12:00:00+00:00",
-            "collected_at": "2026-12-22T12:05:00+00:00",
-            "source": {"slug": "g1", "name": "G1"},
-        }
-        return row | changes
-
-    return build
+    with Session(engine) as session:
+        yield session
