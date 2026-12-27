@@ -68,7 +68,17 @@ templates = Jinja2Templates(directory=FilePath(__file__).parents[2] / "web" / "t
 templates.env.filters |= {"day_label": day_label, "clock": clock, "full_date": full_date}
 templates.env.tests["web_url"] = is_web_url
 
-router = APIRouter(include_in_schema=False, default_response_class=HTMLResponse)
+
+def set_site_url(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
+    """Endereço público do site, para as tags da prévia de link."""
+    request.state.site_url = (settings.site_url or str(request.base_url)).rstrip("/")
+
+
+router = APIRouter(
+    include_in_schema=False,
+    default_response_class=HTMLResponse,
+    dependencies=[Depends(set_site_url)],
+)
 
 
 def list_url(**params: str | None) -> str:
@@ -130,14 +140,10 @@ def show_list(
 def show_article(
     request: Request,
     articles: Articles,
-    settings: Annotated[Settings, Depends(get_settings)],
     article_id: Annotated[int, Path(ge=1, le=MAX_ID)],
 ) -> HTMLResponse:
-    site_url = (settings.site_url or str(request.base_url)).rstrip("/")
     return templates.TemplateResponse(
-        request,
-        "article.html",
-        {"article": get_article(articles, article_id), "site_url": site_url},
+        request, "article.html", {"article": get_article(articles, article_id)}
     )
 
 

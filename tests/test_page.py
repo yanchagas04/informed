@@ -133,6 +133,14 @@ def test_article_page_has_open_graph_and_original_link(
     assert 'href="https://example.com/1">Ler a matéria original</a>' in page
 
 
+@pytest.mark.parametrize("path", ["/", "/noticias", "/notificacoes"])
+def test_pages_have_a_link_preview_image(client: TestClient, path: str) -> None:
+    page = client.get(path).text
+
+    assert '<meta property="og:image" content="https://informed.test/assets/og.png">' in page
+    assert client.get("/assets/og.png").status_code == 200
+
+
 def test_feed_texts_are_escaped(client: TestClient, session: Session) -> None:
     attack = '"><script>alert(1)</script>'
     article_id = save(session, title=attack, summary=attack)
