@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{{ title }}</title>
+  <link rel="icon" href="/assets/favicon.ico" sizes="16x16 32x32 48x48">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="/static/palette.css">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh; min-height: 100dvh;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      background: var(--papel); color: var(--tinta);
+      font: 400 1.0625rem/1.55 Jost, "Century Gothic", system-ui, sans-serif;
+    }
+
+    /* Painel de azulejos: branco e azul nos dois temas, como na parede. */
+    .painel { position: relative; min-height: 11rem; overflow: hidden; background: #fff; }
+    .painel svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .peca { fill: var(--azul); transform-box: view-box; transition: transform .45s cubic-bezier(.3, .7, .2, 1); }
+    .sol { fill: var(--amarelo); }
+    .rejunte { fill: none; stroke: #d5dbe8; stroke-width: 1; }
+    .azulejo:hover .peca { transform: rotate(90deg); }
+
+    main { align-self: center; padding: clamp(2rem, 6vw, 6rem); max-width: 40rem; width: 100%; }
+    h1 { font-size: clamp(3.5rem, 8vw, 6.5rem); font-weight: 700; line-height: .95; letter-spacing: -.035em; }
+    p { margin-top: 1.25rem; max-width: 24ch; font-size: 1.5rem; line-height: 1.35; }
+    .botao {
+      display: inline-block; margin-top: 2rem; padding: .85rem 1.6rem;
+      background: var(--acao); color: var(--papel); font-weight: 500; text-decoration: none;
+    }
+    .botao:hover { background: var(--tinta); }
+    ul { margin-top: 3.5rem; list-style: none; }
+    li a {
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem;
+      padding: .7rem 0; border-top: 1px solid var(--fio); color: inherit; text-decoration: none;
+    }
+    li strong { color: var(--acao); font-weight: 500; }
+    li a:hover strong { text-decoration: underline; }
+    a:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 3px; }
+
+    @media (max-width: 48rem) {
+      body { grid-template-columns: minmax(0, 1fr); grid-template-rows: 11rem 1fr; }
+      main { align-self: start; padding: 2rem 1.5rem; }
+      ul { margin-top: 2.5rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { .peca { transition: none; } }
+  </style>
+</head>
+<body>
+  <div class="painel" aria-hidden="true">
+    <svg viewBox="0 0 800 1200" preserveAspectRatio="xMinYMin slice">
+      {# Cada dígito é um azulejo: 0 a 3 gira o quarto de círculo; 4 e 5, meia-lua; "-" em branco; "s" é o sol. #}
+      {% set linhas = ["01-42031", "3250-1-2", "-1034520", "20-1s043", "4312-051", "0-503214", "13240-30", "-2015143", "5031-2-0", "214-0351", "0-321405", "34-50-12"] %}
+      {% for linha in linhas %}
+        {% set y = loop.index0 * 100 %}
+        {% for peca in linha %}
+          <g class="azulejo" transform="translate({{ loop.index0 * 100 }} {{ y }})">
+            <rect width="100" height="100" fill="#fff"/>
+            {% if peca == "s" %}
+              <circle class="sol" cx="50" cy="50" r="40"/>
+            {% elif peca in "0123" %}
+              <g transform="rotate({{ peca|int * 90 }} 50 50)">
+                <path class="peca" style="transform-origin: 50px 50px" d="M0 0H100A100 100 0 0 1 0 100Z"/>
+              </g>
+            {% elif peca in "45" %}
+              <g transform="rotate({{ (peca|int - 4) * 90 }} 50 50)">
+                <path class="peca" style="transform-origin: 50px 50px" d="M0 0H100A50 50 0 0 1 0 0Z"/>
+              </g>
+            {% endif %}
+            <rect class="rejunte" width="100" height="100"/>
+          </g>
+        {% endfor %}
+      {% endfor %}
+    </svg>
+  </div>
+  <main>
+    <h1>{{ title }}</h1>
+    <p>{{ message }}</p>
+    <a class="botao" href="{{ docs_url }}">Abrir a documentação</a>
+    <ul>
+      <li><a href="/api/articles"><strong>/api/articles</strong> Notícias, das mais recentes</a></li>
+      <li><a href="/api/sources"><strong>/api/sources</strong> Jornais acompanhados</a></li>
+      <li><a href="/health"><strong>/health</strong> Situação do serviço</a></li>
+    </ul>
+  </main>
+</body>
+</html>

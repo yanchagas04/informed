@@ -2,14 +2,14 @@
 
 Notícias de política dos principais jornais brasileiros em um só lugar, com aviso no celular.
 
-> **Em construção.** Os models e controllers estão prontos; coleta, API e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
+> **Em construção.** O banco e as rotas de consulta da API estão prontos; coleta, notificações e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
 
 ## Como funciona
 
 ```
 RSS dos jornais -> coletor -> Supabase   -> webhook -> Telegram -> celular
                                   |                                  | toque
-                                  +---> API ---> site <--------------+
+                                  +---> API e site <-----------------+
 ```
 
 1. O servidor consulta os feeds do G1, Estadão, Folha e O Antagonista.
@@ -21,9 +21,9 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 ## Tecnologias
 
 - **Backend:** Python, FastAPI, SQLModel e PostgreSQL
-- **Frontend:** React, TypeScript e Vite
+- **Site:** páginas HTML geradas pelo FastAPI com Jinja2
 - **Notificações:** bot e canal do Telegram
-- **Hospedagem:** Vercel (site), Render (API e coletor) e Supabase (banco)
+- **Hospedagem:** Render (site, API e coletor em um único serviço) e Supabase (banco)
 - **Desenvolvimento:** Docker Compose
 
 ## Estrutura
@@ -33,31 +33,30 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 | `src/models` | Tabelas do banco |
 | `src/controllers` | Classes que consultam e gravam no banco |
 | `src/schemas` | Formatos das respostas HTTP |
-| `src/services` | Rotas da API, agregadas em `src/main.py` |
+| `src/services` | Rotas da API e das páginas, agregadas em `src/main.py` |
 | `src/jobs` | Coleta dos feeds e envio dos webhooks |
 | `supabase` | Scripts SQL |
 | `tests` | Testes |
-| `web` | Site |
+| `web` | Templates e CSS do site |
 
 ## Como rodar
 
-Hoje só os testes rodam:
+Hoje rodam os testes e a API (que precisa do `DATABASE_URL` no `.env`):
 
 ```bash
 uv sync
 docker compose up -d --wait db-test   # Postgres descartável dos testes
 uv run pytest
+
+cp .env.example .env                    # e preencha
+uv run informed                         # documentação em http://localhost:8000/docs
 ```
 
-Os comandos abaixo passarão a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker, o Node.js e um projeto no Supabase.
+O comando abaixo passará a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker e um projeto no Supabase.
 
 ```bash
 cp .env.example .env
-docker compose up --build        # API
-
-# em outro terminal
-npm --prefix web install
-npm --prefix web run dev         # site
+docker compose up --build        # site e API em http://localhost:8000
 ```
 
 Para receber as notificações, crie um bot com o [@BotFather](https://t.me/BotFather), adicione-o como administrador de um canal seu e preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` no `.env`. Sem o token, as mensagens aparecem apenas no log.

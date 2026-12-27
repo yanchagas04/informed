@@ -21,25 +21,29 @@ Marque cada etapa ao concluí-la.
 - [x] 2. Models e controllers com SQLModel
 - [ ] 3. Coletor RSS
 - [ ] 4. Webhook para o Telegram
-- [ ] 5. API: schemas, services, `main.py` e rota de coleta
-- [ ] 6. Site em `web/`
-- [ ] 7. `Dockerfile`, `compose.yaml`, `vercel.json` e revisão do `.env.example`
+- [ ] 5. API: schemas, services, `main.py` e rota de coleta (falta só ligar o coletor em `get_collector`, em `services/job.py`)
+- [ ] 6. Site com Jinja2: páginas em `services/page.py`, templates e CSS em `web/`
+- [ ] 7. `Dockerfile`, `docker-compose.yaml` e revisão do `.env.example`
 
 ## Estrutura
 
 ```
 src/
   main.py        cria o app FastAPI e agrega os routers de services/
+  cli.py         comando `uv run informed`
   config.py      configuração lida de variáveis de ambiente
   database.py    engine e sessão do banco
   models/        tabelas do banco (SQLModel)
   controllers/   classes que acessam o banco
   schemas/       formatos das respostas HTTP (Pydantic)
-  services/      rotas da API (APIRouter), um arquivo por assunto
+  services/      rotas da API e das páginas (APIRouter), um arquivo por assunto
   jobs/          fontes RSS, coletor e webhook; chamados pela rota de coleta ou pelo terminal
 supabase/        scripts SQL
 tests/           todos os testes; amostras de feeds em tests/fixtures/
-web/             frontend em React, TypeScript e Vite
+web/
+  templates/     páginas HTML (Jinja2)
+  assets/        logo e favicon, servidos em /assets
+  static/        CSS e JavaScript pontual
 ```
 
 `src` é o pacote Python: importe com `from src.controllers.article import ArticleController`.
@@ -51,7 +55,8 @@ Neste projeto, **`services/` contém as rotas HTTP**, e não a regra de negócio
 ```
 requisição -> services -> controllers -> models -> banco
                  |
-                 +-> schemas -> resposta
+                 +-> schemas -> resposta JSON (API)
+                 +-> web/templates -> resposta HTML (site)
 ```
 
 | Pasta | Faz | Não faz |
@@ -59,16 +64,17 @@ requisição -> services -> controllers -> models -> banco
 | `models/` | Define tabelas e relações | Consultas, HTTP |
 | `controllers/` | Lê e grava no banco; recebe a sessão no construtor e devolve models | Importar FastAPI ou schemas |
 | `schemas/` | Define o formato das respostas | Acessar o banco |
-| `services/` | Valida parâmetros, chama o controller, devolve o schema | Consultar o banco direto |
+| `services/` | Valida parâmetros, chama o controller, devolve o schema ou a página | Consultar o banco direto |
+| `web/templates/` | Exibe os dados recebidos | Regra de negócio, consultas |
 | `jobs/` | Coleta feeds e envia webhooks, usando os controllers para o banco | Definir rotas |
 
 Todo acesso ao banco passa por um controller, inclusive o dos jobs. Todo router novo precisa ser incluído em `main.py`.
 
 ## Stack
 
-- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx e feedparser.
-- **Frontend:** React, TypeScript, Vite, React Router e TanStack Query.
-- **Infra:** Supabase, Telegram, Render, Vercel e Docker Compose.
+- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx2 e feedparser. Use `httpx2`, e não `httpx`; ao escrever o coletor, mova-o das dependências de desenvolvimento para as principais.
+- **Site:** Jinja2 e CSS puro, servidos pelo próprio FastAPI. Sem React, Node.js nem etapa de build.
+- **Infra:** Supabase, Telegram, Render e Docker Compose.
 - **Qualidade:** pytest e ruff.
 
 ## Comandos
@@ -77,17 +83,15 @@ Cada comando passa a funcionar quando a etapa correspondente estiver pronta.
 
 ```bash
 uv sync                                  # instala as dependências
-uv run uvicorn src.main:app --reload     # API em desenvolvimento
+uv run informed                          # API e site em desenvolvimento
 uv run python -m src.jobs.collector      # uma rodada de coleta e envio
 docker compose up -d --wait db-test      # Postgres dos testes
 uv run pytest                            # testes
 uv run ruff check . && uv run ruff format .
-npm --prefix web run dev                 # site em desenvolvimento
-npm --prefix web run build               # checa os tipos e compila
-docker compose up --build                # API
+docker compose up --build                # API e site
 ```
 
-Antes de dar uma tarefa por concluída, rode os testes e o ruff. Se mexeu em `web/`, rode também o build.
+Antes de dar uma tarefa por concluída, rode os testes e o ruff.
 
 ## Banco
 
@@ -110,14 +114,17 @@ Tabelas:
 
 ## Fontes RSS
 
-Testadas em 22/12/2026. Ficam em `src/jobs/sources.py`.
+Os quatro primeiros feeds foram testados em 22/12/2026; o da CNN Brasil ainda não. Ficam em `src/jobs/sources.py`, e a tabela `sources` também guarda a URL de cada um.
 
-| Jornal | URL | Cuidado |
-|---|---|---|
-| G1 | `https://g1.globo.com/rss/g1/politica/` | Resposta comprimida |
-| Estadão | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | HTML no resumo |
-| Folha | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
-| O Antagonista | `https://oantagonista.com.br/brasil/feed/` | Não use `/feed/`: mistura entretenimento e turismo |
+| Jornal | `slug` | URL | Cuidado |
+|---|---|---|---|
+| G1 | `g1` | `https://g1.globo.com/rss/g1/politica/` | Resposta comprimida |
+| Estadão | `estadao` | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | HTML no resumo |
+| Folha | `folha_de_sao_paulo` | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
+| O Antagonista | `o_antagonista` | `https://oantagonista.com.br/brasil/feed/` | Não use `/feed/`: mistura entretenimento e turismo |
+| CNN Brasil | `cnn_brasil` | `https://www.cnnbrasil.com.br/feed/` | Feed não testado; confira se traz só política |
+
+**Pendente (etapa 3):** `supabase/02_sources.sql` gravou URLs que diferem desta tabela. O Antagonista está com `/feed/` e o G1 sem a barra final. Corrija com um novo script, `supabase/03_*.sql`, sem editar o 02, que já foi aplicado.
 
 Regras do coletor:
 - Envie `If-None-Match` e `If-Modified-Since`. Em resposta 304, não processe nada.
@@ -143,7 +150,7 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
-- O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx registra URLs no nível INFO.
+- O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN`, registre a mensagem no log em vez de enviar. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
 - Mais de 5 notícias novas em uma rodada viram um único resumo, com link para a lista. O limite é configurável.
@@ -162,8 +169,7 @@ Um serviço externo de cron chama `POST /api/jobs/collect` a cada 5 minutos. A c
 
 | Peça | Onde | Observação |
 |---|---|---|
-| Site | Vercel | Raiz do projeto em `web/`; `vercel.json` redireciona as rotas para `index.html` |
-| API e coletor | Render gratuito | Um único serviço, a partir do `Dockerfile`. As 750 horas mensais não cobrem dois serviços sempre ligados |
+| Site, API e coletor | Render gratuito | Um único serviço e um único processo, a partir do `Dockerfile`. As 750 horas mensais não cobrem dois serviços sempre ligados |
 | Banco | Supabase | |
 | Notificações | Telegram | Nada para hospedar |
 
@@ -176,14 +182,11 @@ Variáveis de ambiente:
 |---|---|
 | `DATABASE_URL` | String de conexão do Postgres (session pooler) |
 | `TEST_DATABASE_URL` | Opcional: Postgres local dos testes |
-| `SITE_URL` | Endereço do site: links das mensagens e origem liberada no CORS |
+| `SITE_URL` | Endereço público do serviço no Render, usado nos links das mensagens. Em desenvolvimento, `http://localhost:8000` |
 | `TELEGRAM_BOT_TOKEN` | Token do bot, criado no @BotFather |
 | `TELEGRAM_CHAT_ID` | Canal, como `@nome_do_canal` |
 | `COLLECT_TOKEN` | Protege a rota de coleta |
-| `VITE_API_URL` | Endereço da API, usado pelo site |
-| `VITE_TELEGRAM_URL` | Link do canal, usado pelo site |
-
-As variáveis `VITE_` são públicas. Nunca coloque segredos nelas.
+| `TELEGRAM_URL` | Link do canal, exibido no site |
 
 ## API
 
@@ -203,13 +206,40 @@ As respostas `GET` de `/api` levam `Cache-Control: public, max-age=60` e `ETag`.
 - `/noticia/:id`: título, resumo, jornal, data e botão para a matéria original. O fact check entrará aqui no futuro.
 - `/notificacoes`: convite e link para o canal do Telegram.
 
-O endereço da API vem de `VITE_API_URL`.
+O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da API:
+
+- As rotas das páginas ficam em `services/page.py`, com `include_in_schema=False`, para não aparecerem no Swagger.
+- Elas usam os controllers diretamente. Não faça requisições HTTP à própria API.
+- Os templates herdam de `web/templates/base.html`. Os arquivos de `web/static/` são servidos em `/static`.
+- Os filtros são um formulário `GET`, e a paginação é um link com `?cursor=`. As páginas funcionam sem JavaScript.
+- Mantenha o escape automático do Jinja2: não use `|safe` em textos dos feeds. Só gere links para URLs `http` ou `https`.
+- `/noticia/:id` leva as tags Open Graph (título, resumo e imagem), para a prévia ao compartilhar. Notícia inexistente mostra uma página 404 em HTML.
+- Site e API têm a mesma origem, então não há CORS. O `CORSMiddleware` que está em `main.py` vem do plano anterior e deve ser removido na etapa 6.
+
+### Identidade visual
+
+As cores ficam em `web/static/palette.css`, importado por toda página. Use as variáveis, sem repetir os valores no CSS das páginas.
+
+| Variável | Claro | Escuro | Uso |
+|---|---|---|---|
+| `--papel` | `#fff` | `#0f1b33` | Fundo |
+| `--tinta` | `#0f1b33` | `#eef1f8` | Texto |
+| `--fio` | `#d5dbe8` | `#2b3a5e` | Divisórias |
+| `--acao` | `#1746a2` | `#8fb0ff` | Links e botões (texto do botão em `--papel`) |
+| `--azul` | `#1746a2` | igual | Azulejos e logo em fundo claro |
+| `--azul-vivo` | `#3d72e6` | igual | Logo em fundo escuro; não use em texto pequeno |
+| `--amarelo` | `#f2b705` | igual | Detalhe raro, como o sol do painel e o contorno de foco; nunca em texto sobre fundo claro |
+
+- Fonte: Jost (400, 500 e 700), com `"Century Gothic", system-ui, sans-serif` como reserva.
+- Motivo: azulejos de quartos de círculo e meias-luas, inspirados em Athos Bulcão.
+- Logo em `web/assets/`: `logo.svg` em fundo claro, `logo-dark.svg` em fundo escuro e `icon.svg` só com o símbolo. Abaixo de 64 px, use `favicon.svg`.
 
 ## Convenções
 
 - Código, nomes de tabelas e rotas da API em inglês. Textos do site, documentação e rotas do site em português.
-- Anotações de tipo em todas as funções Python; TypeScript sem `any`.
+- Anotações de tipo em todas as funções Python.
 - Um arquivo por entidade, com o mesmo nome em cada camada: `models/article.py`, `controllers/article.py`, `schemas/article.py`, `services/article.py`.
+- `uv run informed` passa por `cli.py`, que confere a configuração antes de importar o app. Variável obrigatória nova precisa de valor falso em `tests/conftest.py`.
 - Testes não acessam a internet: use as amostras de `tests/fixtures/`. Os testes de banco usam um Postgres local (`tests/conftest.py`); eles nunca leem `DATABASE_URL`.
 - Configurações e segredos vêm do ambiente. Nunca grave tokens ou senhas no código; ao criar uma variável, inclua-a em `.env.example`.
 - Não faça commit nem push sem pedido.
