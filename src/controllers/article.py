@@ -1,8 +1,9 @@
 from datetime import datetime
 
-from sqlalchemy import or_, tuple_
+from sqlalchemy import func, or_, tuple_
 from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlmodel import Session, col, select
+from sqlmodel.sql.expression import SelectOfScalar
 
 from src.models import Article, Delivery, NewArticle, Source
 
@@ -17,13 +18,42 @@ class ArticleController:
         q: str | None = None,
         cursor: tuple[datetime, int] | None = None,
         limit: int = 20,
+        since: datetime | None = None,
+        until: datetime | None = None,
+        offset: int = 0,
     ) -> list[Article]:
         """Notícias mais recentes primeiro.
 
-        `cursor` é o par (published_at, id) da última notícia da página anterior.
+        `cursor` é o par (published_at, id) da última notícia da página anterior;
+        `offset` salta notícias, para as páginas numeradas. `since` e `until` são inclusivos.
         """
-        query = select(Article)
+        query = self._filter(select(Article), source, q, since, until)
+        if cursor:
+            # Só o que vem depois da última notícia já mostrada.
+            query = query.where(tuple_(col(Article.published_at), col(Article.id)) < cursor)
 
+        query = query.order_by(col(Article.published_at).desc(), col(Article.id).desc())
+        return list(self.session.exec(query.offset(offset).limit(limit)).all())
+
+    def count(
+        self,
+        source: str | None = None,
+        q: str | None = None,
+        since: datetime | None = None,
+        until: datetime | None = None,
+    ) -> int:
+        """Quantas notícias atendem aos mesmos filtros de `search`."""
+        query = select(func.count()).select_from(Article)
+        return self.session.exec(self._filter(query, source, q, since, until)).one()
+
+    def _filter[T](
+        self,
+        query: SelectOfScalar[T],
+        source: str | None,
+        q: str | None,
+        since: datetime | None,
+        until: datetime | None,
+    ) -> SelectOfScalar[T]:
         if source:
             query = query.join(Source).where(Source.slug == source)
         if q and q.strip():
@@ -34,12 +64,11 @@ class ArticleController:
                     col(Article.summary).icontains(term, autoescape=True),
                 )
             )
-        if cursor:
-            # Só o que vem depois da última notícia já mostrada.
-            query = query.where(tuple_(col(Article.published_at), col(Article.id)) < cursor)
-
-        query = query.order_by(col(Article.published_at).desc(), col(Article.id).desc())
-        return list(self.session.exec(query.limit(limit)).all())
+        if since:
+            query = query.where(col(Article.published_at) >= since)
+        if until:
+            query = query.where(col(Article.published_at) <= until)
+        return query
 
     def get(self, article_id: int) -> Article | None:
         return self.session.get(Article, article_id)

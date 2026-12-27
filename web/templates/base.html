@@ -34,21 +34,25 @@
         <img src="/assets/logo.svg" width="170" height="28" alt="InFormed, página inicial">
       </picture>
     </a>
-    <nav aria-label="Principal">
+    {# No celular o menu abre pelo botão; popover dispensa JavaScript. #}
+    <button class="menu-botao" type="button" popovertarget="menu" aria-label="Menu">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" stroke-width="2"/></svg>
+    </button>
+    <nav id="menu" popover aria-label="Principal">
       <a href="/noticias"{% if request.url.path == "/noticias" %} aria-current="page"{% endif %}>Notícias</a>
       <a href="/notificacoes"{% if request.url.path == "/notificacoes" %} aria-current="page"{% endif %}>Receber avisos</a>
       <a href="/docs">API</a>
     </nav>
-    <a class="autoria" href="https://github.com/yanchagas04">
-      <img src="/assets/yanchagas04.jpg" width="32" height="32" alt="">
-      <span>Criado por <strong>yanchagas04</strong><br>Ainda em desenvolvimento</span>
-    </a>
   </header>
   <main id="conteudo" tabindex="-1">
     {% block content %}{% endblock %}
   </main>
   <footer class="rodape">
     <p>O InFormed mostra o título e o resumo. A matéria completa fica no site de cada jornal.</p>
+    <a class="autoria" href="https://github.com/yanchagas04">
+      <img src="/assets/yanchagas04.jpg" width="32" height="32" alt="">
+      <span>Criado por <strong>yanchagas04</strong><br>Ainda em desenvolvimento</span>
+    </a>
   </footer>
 </body>
 </html>

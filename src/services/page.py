@@ -2,18 +2,25 @@ from datetime import date, datetime, timedelta
 from pathlib import Path as FilePath
 from typing import Annotated
 from urllib.parse import urlencode
-from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, Path, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, status
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from src.config import Settings, get_settings
 from src.controllers.source import SourceController
-from src.services.article import MAX_ID, NO_NUL, Articles, get_article, list_articles
+from src.services.article import (
+    MAX_ID,
+    NO_NUL,
+    PAGE_SIZE,
+    TIMEZONE,
+    Articles,
+    day_range,
+    get_article,
+)
 from src.services.source import get_source_controller, list_sources
 
-TIMEZONE = ZoneInfo("America/Sao_Paulo")
+MAX_PAGE = 1_000_000  # evita um salto absurdo no banco
 WEEKDAYS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 MONTHS = [
     "janeiro",
@@ -57,6 +64,41 @@ def clock(moment: datetime) -> str:
 def full_date(moment: datetime) -> str:
     day = local_day(moment)
     return f"{day.day} de {MONTHS[day.month - 1]} de {day.year}, {clock(moment)}"
+
+
+def parse_day(value: str) -> date | None:
+    """Dia vindo do formulário; o campo vazio chega como texto vazio."""
+    if not value:
+        return None
+    try:
+        return date.fromisoformat(value)
+    except ValueError:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Data inválida") from None
+
+
+def period_label(since: date | None, until: date | None) -> str:
+    """`em 01/12/2026`, `de … a …`, `desde …`, `até …` ou vazio, sem filtro de data."""
+    first, last = (f"{day:%d/%m/%Y}" if day else None for day in (since, until))
+    if first and last:
+        return f"em {first}" if first == last else f"de {first} a {last}"
+    if first:
+        return f"desde {first}"
+    return f"até {last}" if last else ""
+
+
+def page_numbers(current: int, total: int) -> list[int | None]:
+    """A primeira, a última e as vizinhas da atual; `None` marca um salto."""
+    shown = sorted({1, total} | set(range(max(current - 1, 1), min(current + 1, total) + 1)))
+    numbers: list[int | None] = []
+    previous = 0
+    for number in shown:
+        if number - previous == 2:  # uma página só não vira reticências
+            numbers.append(number - 1)
+        elif number - previous > 2:
+            numbers.append(None)
+        numbers.append(number)
+        previous = number
+    return numbers
 
 
 def is_web_url(url: str | None) -> bool:
@@ -115,23 +157,47 @@ def show_list(
     sources: Annotated[SourceController, Depends(get_source_controller)],
     source: Annotated[str, Query(max_length=50, pattern=NO_NUL)] = "",
     q: Annotated[str, Query(max_length=100, pattern=NO_NUL)] = "",
-    cursor: Annotated[str, Query(max_length=200)] = "",
+    since: Annotated[str, Query(max_length=10)] = "",
+    until: Annotated[str, Query(max_length=10)] = "",
+    page: Annotated[int, Query(ge=1, le=MAX_PAGE)] = 1,
 ) -> HTMLResponse:
-    page = list_articles(articles, source=source, q=q, cursor=cursor)
+    first_day, last_day = parse_day(since), parse_day(until)
+    start, end = day_range(first_day, last_day)
+    total = articles.count(source=source, q=q, since=start, until=end)
+    pages = max(1, -(-total // PAGE_SIZE))  # divisão arredondada para cima
+    if page > pages:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Página inexistente")
+    found = articles.search(
+        source=source,
+        q=q,
+        since=start,
+        until=end,
+        offset=(page - 1) * PAGE_SIZE,
+        limit=PAGE_SIZE,
+    )
     names = list_sources(sources)
-    older = page.next_cursor
+
+    def page_url(number: int) -> str:
+        first = str(number) if number > 1 else None
+        return list_url(q=q, source=source, since=since, until=until, page=first)
+
     return templates.TemplateResponse(
         request,
         "list.html",
         {
-            "articles": page.items,
+            "articles": found,
             "sources": names,
             "source": source,
             "source_name": next((item.name for item in names if item.slug == source), None),
             "q": q,
-            "cursor": cursor,
-            "older_url": list_url(q=q, source=source, cursor=older) if older else None,
-            "newest_url": list_url(q=q, source=source),
+            "since": since,
+            "until": until,
+            "period": period_label(first_day, last_day),
+            "inverted": bool(first_day and last_day and first_day > last_day),
+            "page": page,
+            "pages": pages,
+            "page_numbers": page_numbers(page, pages),
+            "page_url": page_url,
         },
     )
 

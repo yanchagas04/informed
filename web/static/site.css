@@ -37,13 +37,13 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .botao:active { transform: scale(.96); }
 
 /* Links soltos: o sublinhado se redesenha da esquerda para a direita. */
-.acoes a:not(.botao), .limpar, .paginas a:not(.botao), .topo nav a, .noticia h3 span {
+.acoes a:not(.botao), .limpar, .paginas > a, .topo nav a, .noticia h3 span {
   text-decoration: none;
   background: linear-gradient(currentColor, currentColor) no-repeat 0 100% / 0 2px;
   transition: background-size .35s cubic-bezier(.3, .9, .3, 1);
 }
-.acoes a:not(.botao), .limpar, .paginas a:not(.botao) { background-position: 0 calc(100% - .5rem); background-size: 100% 1px; }
-:is(.acoes, .paginas) a:not(.botao):hover, .limpar:hover { animation: redesenhar .45s cubic-bezier(.3, .9, .3, 1); }
+.acoes a:not(.botao), .limpar, .paginas > a { background-position: 0 calc(100% - .5rem); background-size: 100% 1px; }
+.acoes a:not(.botao):hover, .paginas > a:hover, .limpar:hover { animation: redesenhar .45s cubic-bezier(.3, .9, .3, 1); }
 @keyframes redesenhar { from { background-size: 0 1px; } }
 
 /* Topo e rodapé */
@@ -52,7 +52,15 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .pular:focus { top: .5rem; }
 .topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 2rem; padding-block: 1.25rem; }
 .marca { padding-block: .5rem; }
-.topo nav { display: flex; gap: 1.75rem; margin-left: auto; }
+/* Fora do celular, o menu fica sempre visível: desfaz o estilo padrão do popover. */
+.topo nav {
+  display: flex; gap: 1.75rem; position: static; inset: auto; width: auto; height: auto;
+  margin: 0 0 0 auto; padding: 0; border: 0; overflow: visible; background: none; color: inherit;
+}
+.menu-botao {
+  display: none; place-items: center; width: 2.75rem; height: 2.75rem; margin-left: auto;
+  border: 1px solid var(--fio); background: none; color: inherit; cursor: pointer;
+}
 .topo nav a {
   display: inline-flex; align-items: center; min-height: 2.75rem;
   color: inherit; font-weight: 500; background-position: 0 calc(100% - .5rem);
@@ -73,7 +81,7 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .abertura { padding-block: 2.5rem 2rem; }
 .abertura > p { margin-top: 1rem; font-size: 1.1875rem; }
 .filtros {
-  display: grid; grid-template-columns: minmax(0, 1fr) 15rem auto; align-items: end; gap: 1rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) 13rem 10rem 10rem auto; align-items: end; gap: 1rem;
   margin-top: 2.5rem;
 }
 .filtros label { display: block; margin-bottom: .4rem; font-weight: 500; line-height: 1.2; }
@@ -121,11 +129,39 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .noticia time span:first-child { font-weight: 500; }
 .noticia time span::first-letter { text-transform: uppercase; }
 
-.paginas { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; padding-top: 2rem; border-top: 1px solid var(--fio); }
-.paginas a:not(.botao) { padding-block: .6rem; }
+.paginas { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1rem 1.5rem; padding-top: 2rem; border-top: 1px solid var(--fio); }
+.paginas > a { padding-block: .6rem; }
+.paginas ul { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem; font-variant-numeric: tabular-nums; }
+.paginas li > * { display: grid; place-items: center; min-width: 2.75rem; height: 2.75rem; padding-inline: .5rem; }
+.paginas li a { font-weight: 500; text-decoration: none; transition: background-color .2s; }
+.paginas li a:hover { background: color-mix(in srgb, var(--acao) 12%, var(--papel)); }
+.paginas li a[aria-current] { background: var(--acao); color: var(--papel); }
 .vazio { padding-block: 2.5rem; border-top: 1px solid var(--fio); }
 .vazio h2 { font-size: 1.75rem; line-height: 1.2; }
 .vazio p { margin-top: .5rem; }
+
+/* Prévia ao segurar o dedo (list.js). */
+@media (pointer: coarse) {
+  .noticia { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .noticia a { -webkit-user-drag: none; }
+}
+.espiada {
+  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
+  padding: var(--margem); border: 0; background: rgb(5 10 22 / .65); color: var(--tinta);
+  pointer-events: none;
+}
+.espiada:popover-open { display: grid; place-items: center; }
+.espiada-cartao {
+  width: min(100%, 26rem); max-height: 100%; overflow: hidden; padding: 1.25rem;
+  border: 1px solid var(--fio); background: var(--papel); box-shadow: 0 1.5rem 3rem rgb(0 0 0 / .4);
+  animation: espiar .2s cubic-bezier(.3, .9, .3, 1);
+}
+.espiada img { width: 100%; max-height: 35vh; object-fit: cover; margin-bottom: 1rem; }
+.espiada-titulo { font-size: 1.375rem; font-weight: 500; line-height: 1.22; }
+.espiada-resumo { margin-top: .75rem; line-height: 1.45; color: var(--tinta-suave); }
+.espiada .jornal { margin-top: 1rem; }
+.espiada-data::first-letter { text-transform: uppercase; }
+@keyframes espiar { from { opacity: 0; transform: scale(.92); } }
 
 /* Notícia */
 .materia { padding-block: 2.5rem; }
@@ -145,28 +181,44 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .recado li + li { margin-top: .4rem; }
 .recado .nota { font-size: 1.0625rem; color: var(--tinta-suave); }
 
+@media (max-width: 64rem) {
+  .filtros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .filtros .botao { grid-column: 1 / -1; justify-content: center; }
+}
+
 @media (max-width: 44rem) {
   .marca img { width: 8.25rem; height: auto; }
   .topo { column-gap: .75rem; }
-  .topo nav { order: 1; width: 100%; margin: 0; }
+  .menu-botao { display: grid; }
+  .topo nav:not(:popover-open) { display: none; }
+  .topo nav:popover-open {
+    position: fixed; inset: 4.75rem var(--margem) auto auto; flex-direction: column; gap: 0;
+    min-width: 14rem; padding: .5rem 1.25rem;
+    border: 1px solid var(--fio); background: var(--papel); box-shadow: 0 .75rem 2rem rgb(0 0 0 / .25);
+  }
   .abertura { padding-block: 1.25rem 1.75rem; }
-  .filtros { grid-template-columns: minmax(0, 1fr) auto; margin-top: 1.75rem; }
-  .filtros div:first-child { grid-column: 1 / -1; }
+  .filtros { margin-top: 1.75rem; }
+  .filtros div:nth-child(-n + 2) { grid-column: 1 / -1; }
+  .filtros input[type="date"] { padding-inline: .5rem; }
+  /* Os números em uma linha; Anterior e Próxima logo abaixo. */
+  .paginas ul { order: -1; width: 100%; gap: .125rem; }
+  .paginas li > * { min-width: 2.5rem; padding-inline: .25rem; }
   .materia, .recado { padding-block: 1.25rem; }
   .materia.com-foto { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
 
-  /* O dia vai para a linha do jornal, ainda na ponta direita. */
-  .noticia, .noticia.com-foto { padding-block: 1.25rem; column-gap: 1rem; }
-  .noticia { grid-template-columns: minmax(0, 1fr) fit-content(8rem); }
-  .noticia.com-foto { grid-template-columns: 7rem minmax(0, 1fr) fit-content(8rem); }
+  /* Sem foto no celular: ela aparece na prévia. O dia vai para a linha do jornal. */
+  .foto { display: none; }
+  .noticia, .noticia.com-foto { grid-template-columns: minmax(0, 1fr) fit-content(8rem); column-gap: 1rem; padding-block: 1.25rem; }
   .noticia-texto { display: contents; }
-  .noticia h3 { grid-column: -3 / -1; }
-  .noticia .jornal { grid-column: -3; line-height: 1.4; }
-  .noticia h3 { font-size: 1.1875rem; }
+  .noticia h3 { grid-column: 1 / -1; font-size: 1.1875rem; }
+  .noticia .jornal { grid-column: 1; line-height: 1.4; }
   .resumo { display: none; }
-  .noticia time { grid-column: -2; margin-top: .5rem; padding-top: 0; }
+  .noticia time { grid-column: 2; margin-top: .5rem; padding-top: 0; }
   .noticia time span { display: inline-block; }
-  .noticia.com-foto .foto { grid-row: span 2; }
+}
+
+@media (max-width: 23rem) {
+  .filtros div { grid-column: 1 / -1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
