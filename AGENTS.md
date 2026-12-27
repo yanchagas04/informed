@@ -216,6 +216,7 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - Mantenha o escape automático do Jinja2: não use `|safe` em textos dos feeds. Só gere links para URLs `http` ou `https`.
 - `/noticia/:id` leva as tags Open Graph (título, resumo e imagem), para a prévia ao compartilhar. Notícia inexistente mostra uma página 404 em HTML.
 - Site e API têm a mesma origem, então não há CORS.
+- Toda página tem as tags Open Graph, com `web/assets/og.png` como imagem (1200 × 630). Em `/noticia/:id`, vale a foto da notícia, se houver.
 - Erros 400 e 404 fora de `/api` são páginas HTML (`error.html`); em `/api`, continuam em JSON. A escolha é feita em `main.py`.
 - As datas aparecem no horário de Brasília, pelos filtros Jinja2 de `services/page.py`.
 - O cabeçalho leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
