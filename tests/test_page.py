@@ -11,7 +11,7 @@ from src.controllers import ArticleController
 from src.database import get_session
 from src.main import app
 from src.models import NewArticle, Source
-from src.services.page import clock, day_label, full_date
+from src.services.page import clock, day_label, full_date, page_numbers
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 TELEGRAM_URL = "https://t.me/canal_de_teste"
@@ -99,18 +99,74 @@ def test_list_filters_and_keeps_the_form_filled(client: TestClient, session: Ses
     assert "<h1>Notícias com “senado” (G1)</h1>" in page
 
 
-def test_pagination_link_keeps_the_filters(client: TestClient, session: Session) -> None:
+def test_pages_are_numbered_and_keep_the_filters(client: TestClient, session: Session) -> None:
     for number in range(21):
         save(session, title=f"Ação {number}.", url=f"https://example.com/{number}")
+    params = {"q": "ação", "source": "", "since": "2026-12-22", "until": ""}
 
-    first = client.get("/noticias", params={"q": "ação", "source": ""}).text
-    link = first.split('class="botao" href="')[1].split('"')[0].replace("&amp;", "&")
-    second = client.get(link).text
+    first = client.get("/noticias", params=params).text
+    second = client.get("/noticias", params=params | {"page": "2"}).text
 
-    assert link.startswith("/noticias?q=a%C3%A7%C3%A3o&cursor=")
+    base = "/noticias?q=a%C3%A7%C3%A3o&amp;since=2026-12-22"
     assert first.count('<li class="noticia') == 20 and second.count('<li class="noticia') == 1
-    assert "Ver notícias mais antigas" not in second
-    assert 'href="/noticias?q=a%C3%A7%C3%A3o"' in second
+    assert f'href="{base}&amp;page=2" aria-label="Página 2"' in first
+    assert 'rel="next"' in first and 'rel="prev"' not in first
+    assert f'href="{base}" rel="prev"' in second and 'rel="next"' not in second
+    assert 'aria-label="Página 2" aria-current="page"' in second
+
+
+def test_single_page_has_no_pagination(client: TestClient, session: Session) -> None:
+    save(session)
+
+    assert 'class="paginas"' not in client.get("/noticias").text
+
+
+@pytest.mark.parametrize(
+    ("current", "total", "expected"),
+    [
+        (1, 1, [1]),
+        (1, 3, [1, 2, 3]),
+        (1, 10, [1, 2, None, 10]),
+        (4, 10, [1, 2, 3, 4, 5, None, 10]),
+        (6, 11, [1, None, 5, 6, 7, None, 11]),
+        (10, 10, [1, None, 9, 10]),
+    ],
+)
+def test_page_numbers(current: int, total: int, expected: list[int | None]) -> None:
+    assert page_numbers(current, total) == expected
+
+
+def test_list_filters_by_date_in_brasilia_time(client: TestClient, session: Session) -> None:
+    for number, (title, moment) in enumerate(
+        [
+            ("Véspera", datetime(2026, 12, 20, 2, 59, tzinfo=UTC)),
+            ("Começo do dia", datetime(2026, 12, 20, 3, 0, tzinfo=UTC)),
+            ("Fim do dia", datetime(2026, 12, 21, 2, 59, tzinfo=UTC)),
+            ("Dia seguinte", datetime(2026, 12, 21, 3, 0, tzinfo=UTC)),
+        ]
+    ):
+        save(session, title=title, url=f"https://example.com/{number}", published_at=moment)
+    day = {"since": "2026-12-20", "until": "2026-12-20"}
+
+    page = client.get("/noticias", params=day).text
+    api = client.get("/api/articles", params=day).json()["items"]
+
+    assert [item["title"] for item in api] == ["Fim do dia", "Começo do dia"]
+    assert "Começo do dia" in page and "Fim do dia" in page
+    assert "Véspera" not in page and "Dia seguinte" not in page
+    assert "<h1>Notícias em 20/12/2026</h1>" in page
+    assert 'name="since" type="date" value="2026-12-20"' in page
+
+
+def test_date_filter_edges(client: TestClient, session: Session) -> None:
+    save(session)
+
+    extremes = {"since": "0001-01-01", "until": "9999-12-31"}
+    assert "Senado vota" in client.get("/noticias", params=extremes).text
+    assert len(client.get("/api/articles", params=extremes).json()["items"]) == 1
+    inverted = {"since": "2026-12-23", "until": "2026-12-21"}
+    assert "posterior à data" in client.get("/noticias", params=inverted).text
+    assert client.get("/api/articles", params={"since": "ontem"}).status_code == 422
 
 
 def test_empty_lists_say_what_to_do(client: TestClient) -> None:
@@ -162,7 +218,10 @@ def test_only_web_urls_become_links(client: TestClient, session: Session) -> Non
         ("/noticia/999", 404),
         ("/noticia/abc", 404),
         ("/nada", 404),
-        ("/noticias?cursor=lixo", 400),
+        ("/noticias?page=0", 400),
+        ("/noticias?page=2", 400),
+        ("/noticias?since=ontem", 400),
+        ("/noticias?until=2026-02-30", 400),
         (f"/noticias?q={'a' * 101}", 400),
         ("/noticias?q=%00", 400),
     ],
@@ -208,3 +267,10 @@ def test_dates_use_brasilia_time() -> None:
     assert day_label(now) == "hoje"
     assert day_label(now - timedelta(days=1)) == "ontem"
     assert day_label(datetime(2020, 12, 25, 15, tzinfo=UTC)) == ("sexta, 25 de dezembro de 2020")
+
+
+def test_list_loads_the_preview_script(client: TestClient, session: Session) -> None:
+    save(session)
+
+    assert 'src="/static/list.js"' in client.get("/noticias").text
+    assert client.get("/static/list.js").status_code == 200

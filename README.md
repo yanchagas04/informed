@@ -16,7 +16,7 @@ RSS dos jornais -> coletor -> Supabase   -> webhook -> Telegram -> celular
 2. As notícias novas são gravadas e enviadas por webhook ao Telegram, onde um bot as publica em um canal público.
 3. Quem segue o canal recebe a notificação. O botão "Ver notícia" abre a página no site, com o link para a matéria original.
 
-No site também é possível filtrar as notícias por jornal e por palavra-chave.
+No site também é possível filtrar as notícias por jornal, por palavra-chave e por período.
 
 ## Tecnologias
 
