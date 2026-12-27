@@ -106,7 +106,19 @@ def is_web_url(url: str | None) -> bool:
     return bool(url) and url.lower().startswith(("http://", "https://"))
 
 
-templates = Jinja2Templates(directory=FilePath(__file__).parents[2] / "web" / "templates")
+WEB = FilePath(__file__).parents[2] / "web"
+
+
+def static_url(name: str) -> str:
+    """Endereço de um CSS ou JS com a versão do arquivo.
+
+    Sem ela, o navegador pode juntar a página nova com o arquivo antigo que guardou.
+    """
+    return f"/static/{name}?v={(WEB / 'static' / name).stat().st_mtime_ns}"
+
+
+templates = Jinja2Templates(directory=WEB / "templates")
+templates.env.globals["static_url"] = static_url
 templates.env.filters |= {"day_label": day_label, "clock": clock, "full_date": full_date}
 templates.env.tests["web_url"] = is_web_url
 

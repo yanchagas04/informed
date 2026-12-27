@@ -251,7 +251,7 @@ def test_pages_share_styles_and_stay_out_of_the_docs(client: TestClient) -> None
     page = client.get("/noticias").text
 
     for path in ("/assets/favicon.ico", "/static/palette.css", "/static/site.css"):
-        assert f'href="{path}"' in page
+        assert f'href="{path}' in page
         assert client.get(path).status_code == 200
     assert not {"/", "/noticias", "/noticia/{article_id}", "/notificacoes"} & set(
         app.openapi()["paths"]
@@ -272,5 +272,5 @@ def test_dates_use_brasilia_time() -> None:
 def test_list_loads_the_preview_script(client: TestClient, session: Session) -> None:
     save(session)
 
-    assert 'src="/static/list.js"' in client.get("/noticias").text
+    assert 'src="/static/list.js?v=' in client.get("/noticias").text
     assert client.get("/static/list.js").status_code == 200
