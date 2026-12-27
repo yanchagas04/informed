@@ -2,7 +2,7 @@
 
 Notícias de política dos principais jornais brasileiros em um só lugar, com aviso no celular.
 
-> **Em construção.** O banco e as rotas de consulta da API estão prontos; coleta, notificações e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
+> **Em construção.** O banco, a API e a coleta estão prontos; notificações e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
 
 ## Como funciona
 
@@ -12,7 +12,7 @@ RSS dos jornais -> coletor -> Supabase   -> webhook -> Telegram -> celular
                                   +---> API e site <-----------------+
 ```
 
-1. O servidor consulta os feeds do G1, Estadão, Folha e O Antagonista.
+1. O servidor consulta os feeds do G1, Estadão, Folha, O Antagonista e CNN Brasil.
 2. As notícias novas são gravadas e enviadas por webhook ao Telegram, onde um bot as publica em um canal público.
 3. Quem segue o canal recebe a notificação. O botão "Ver notícia" abre a página no site, com o link para a matéria original.
 
@@ -65,7 +65,7 @@ Para receber as notificações, crie um bot com o [@BotFather](https://t.me/BotF
 
 Depois da primeira versão:
 - Agente de fact check na página de cada notícia
-- Jornais sem RSS, como a CNN Brasil, possivelmente com Selenium
+- Jornais sem RSS, possivelmente com Selenium
 
 ## Para contribuir
 

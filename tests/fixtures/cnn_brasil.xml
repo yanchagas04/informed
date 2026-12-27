@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel>
+<title>Política</title>
+<link>https://example.com</link>
+<item>
+<title>Notícia de política</title>
+<link>https://www.cnnbrasil.com.br/politica/noticia/</link>
+<description><![CDATA[Resumo da CNN]]></description>
+<content:encoded><![CDATA[<p>Texto.</p><img src="https://example.com/materia-relacionada.jpg">]]></content:encoded>
+<pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+</item>
+<item>
+<title>Notícia de esporte</title>
+<link>https://www.cnnbrasil.com.br/esportes/noticia/</link>
+<description><![CDATA[Resumo da CNN]]></description>
+<content:encoded><![CDATA[<p>Texto.</p><img src="https://example.com/materia-relacionada.jpg">]]></content:encoded>
+<pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+</item>
+</channel>
+</rss>

@@ -19,9 +19,9 @@ Marque cada etapa ao concluí-la.
 
 - [x] 1. Base: `pyproject.toml`, `config.py`, `database.py`
 - [x] 2. Models e controllers com SQLModel
-- [ ] 3. Coletor RSS
-- [ ] 4. Webhook para o Telegram
-- [ ] 5. API: schemas, services, `main.py` e rota de coleta (falta só ligar o coletor em `get_collector`, em `services/job.py`)
+- [x] 3. Coletor RSS
+- [ ] 4. Webhook para o Telegram (ao concluir, passe `notify=True` em `run_round`, em `jobs/collector.py`)
+- [x] 5. API: schemas, services, `main.py` e rota de coleta
 - [ ] 6. Site com Jinja2: páginas em `services/page.py`, templates e CSS em `web/`
 - [ ] 7. `Dockerfile`, `docker-compose.yaml` e revisão do `.env.example`
 
@@ -72,7 +72,7 @@ Todo acesso ao banco passa por um controller, inclusive o dos jobs. Todo router 
 
 ## Stack
 
-- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx2 e feedparser. Use `httpx2`, e não `httpx`; ao escrever o coletor, mova-o das dependências de desenvolvimento para as principais.
+- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx2 e feedparser. Use `httpx2`, e não `httpx`.
 - **Site:** Jinja2 e CSS puro, servidos pelo próprio FastAPI. Sem React, Node.js nem etapa de build.
 - **Infra:** Supabase, Telegram, Render e Docker Compose.
 - **Qualidade:** pytest e ruff.
@@ -110,27 +110,27 @@ Tabelas:
 - `articles`: fonte, título, resumo, URL (única), imagem, data de publicação e data de coleta.
 - `deliveries`: `payload` (`{"article_ids": [...]}`), status, tentativas e próxima tentativa. A mensagem é montada no momento do envio.
 
-`supabase/01_schema.sql` e `02_sources.sql` já foram aplicados no Supabase. Os testes montam o banco com esses mesmos arquivos.
+`supabase/01_schema.sql` e `02_sources.sql` já foram aplicados no Supabase; `03_feed_urls.sql` ainda não. Os testes montam o banco com esses mesmos arquivos.
 
 ## Fontes RSS
 
-Os quatro primeiros feeds foram testados em 22/12/2026; o da CNN Brasil ainda não. Ficam em `src/jobs/sources.py`, e a tabela `sources` também guarda a URL de cada um.
+Testadas em 27/12/2026. A URL de cada feed fica na tabela `sources`; `src/jobs/sources.py` guarda só a seção aceita nos feeds que misturam assuntos.
 
 | Jornal | `slug` | URL | Cuidado |
 |---|---|---|---|
-| G1 | `g1` | `https://g1.globo.com/rss/g1/politica/` | Resposta comprimida |
-| Estadão | `estadao` | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | HTML no resumo |
-| Folha | `folha_de_sao_paulo` | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
+| G1 | `g1` | `https://g1.globo.com/rss/g1/politica/` | O resumo traz a matéria inteira: use `atom:subtitle` |
+| Estadão | `estadao` | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | Resumo vazio: use um trecho curto de `content:encoded` |
+| Folha | `folha_de_sao_paulo` | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8 e não traz imagens. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
 | O Antagonista | `o_antagonista` | `https://oantagonista.com.br/brasil/feed/` | Não use `/feed/`: mistura entretenimento e turismo |
-| CNN Brasil | `cnn_brasil` | `https://www.cnnbrasil.com.br/feed/` | Feed não testado; confira se traz só política |
-
-**Pendente (etapa 3):** `supabase/02_sources.sql` gravou URLs que diferem desta tabela. O Antagonista está com `/feed/` e o G1 sem a barra final. Corrija com um novo script, `supabase/03_*.sql`, sem editar o 02, que já foi aplicado.
+| CNN Brasil | `cnn_brasil` | `https://www.cnnbrasil.com.br/feed/` | Mistura assuntos: só entram links de `/politica/`. A imagem no texto pode ser de outra matéria: não use |
 
 Regras do coletor:
 - Envie `If-None-Match` e `If-Modified-Since`. Em resposta 304, não processe nada.
 - Passe os bytes da resposta ao feedparser, para que ele detecte a codificação.
 - Remova o HTML dos resumos e normalize a URL antes de comparar duplicatas.
 - O erro de uma fonte é registrado e não interrompe as outras.
+- O resumo tem no máximo 300 caracteres (`SUMMARY_LIMIT`).
+- Ao trocar a URL de um feed, limpe `etag` e `last_modified`: O Antagonista repete o `etag` em feeds diferentes.
 - Guarde só título, resumo, imagem e link. **Nunca copie a matéria completa**, por direitos autorais.
 
 ## Webhook e Telegram
