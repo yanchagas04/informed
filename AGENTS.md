@@ -211,7 +211,7 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 
 - As rotas das páginas ficam em `services/page.py`, com `include_in_schema=False`, para não aparecerem no Swagger.
 - Elas usam os controllers diretamente. Não faça requisições HTTP à própria API.
-- Os templates herdam de `web/templates/base.html`. Os arquivos de `web/static/` são servidos em `/static`.
+- Os templates herdam de `web/templates/base.html`. Os arquivos de `web/static/` são servidos em `/static`. Nos templates, use `static_url('arquivo')`, que põe a versão no endereço e evita CSS ou JavaScript antigo no cache do navegador.
 - Os filtros são um formulário `GET`, e a paginação são links numerados com `?page=` (a API usa `cursor`). As páginas funcionam sem JavaScript.
 - `since` e `until` são dias (`AAAA-MM-DD`) no horário de Brasília, ambos incluídos, no site e na API.
 - Mantenha o escape automático do Jinja2: não use `|safe` em textos dos feeds. Só gere links para URLs `http` ou `https`.
@@ -222,6 +222,7 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - As datas aparecem no horário de Brasília, pelos filtros Jinja2 de `services/page.py`.
 - O rodapé leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
 - O JavaScript do site é pontual. `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. `list.js` abre a prévia da notícia enquanto o dedo está sobre ela em `/noticias`.
+- Os filtros ocupam uma linha em telas largas e duas nas demais, nunca mais que isso.
 - No celular (até 44rem), o menu do cabeçalho abre por um botão (`popover`, sem JavaScript) e a lista não mostra fotos; a foto aparece na prévia.
 - `message.html` é a base das páginas de um só recado (avisos e erros).
 
