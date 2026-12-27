@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% set term = q|trim %}
+{% set filtered = term or source %}
+
+{% block title %}{% if filtered %}{{ self.heading()|striptags|trim }} | InFormed{% else %}{{ super() }}{% endif %}{% endblock %}
+
+{% block content %}
+<div class="abertura">
+    <h1>{% block heading %}
+      {%- if not filtered %}O que os jornais publicam sobre política
+      {%- elif term %}Notícias com “{{ term }}”{% if source_name %} ({{ source_name }}){% endif %}
+      {%- else %}Notícias: {{ source_name or "jornal desconhecido" }}{% endif -%}
+    {% endblock %}</h1>
+    {% if not filtered and sources|length > 1 %}
+    <p>Manchetes de {{ sources[:-1]|map(attribute="name")|join(", ") }} e {{ sources[-1].name }}, das mais recentes às mais antigas.</p>
+    {% endif %}
+    <form class="filtros" action="/noticias" method="get" role="search" aria-label="Notícias">
+      <div>
+        <label for="q">Palavra-chave</label>
+        <input id="q" name="q" type="search" maxlength="100" value="{{ q }}">
+      </div>
+      <div>
+        <label for="source">Jornal</label>
+        <select id="source" name="source">
+          <option value="">Todos</option>
+          {% for item in sources %}
+          <option value="{{ item.slug }}"{% if item.slug == source %} selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button class="botao" type="submit">Filtrar</button>
+    </form>
+    {% if filtered %}<a class="limpar" href="/noticias">Limpar filtros</a>{% endif %}
+</div>
+
+{% if articles %}
+<h2 class="oculto">Lista de notícias</h2>
+<ul class="lista">
+  {% for article in articles %}
+  {% set has_image = article.image_url is web_url %}
+  <li class="noticia{% if has_image %} com-foto{% endif %}">
+    {% if has_image %}
+    <div class="foto" style="view-transition-name: foto-{{ article.id }}"><img src="{{ article.image_url }}" alt="" width="192" height="128" loading="lazy" decoding="async" referrerpolicy="no-referrer"></div>
+    {% endif %}
+    <div class="noticia-texto">
+      <h3><a href="/noticia/{{ article.id }}"><span>{{ article.title }}</span></a></h3>
+      {% if article.summary %}<p class="resumo">{{ article.summary }}</p>{% endif %}
+      <p class="jornal">{{ article.source.name }}</p>
+    </div>
+    <time datetime="{{ article.published_at.isoformat() }}"><span>{{ article.published_at|day_label }}</span> <span>{{ article.published_at|clock }}</span></time>
+  </li>
+  {% endfor %}
+</ul>
+{% else %}
+<div class="vazio">
+  {% if filtered %}
+  <h2>Nenhuma notícia encontrada</h2>
+  <p>Tente outra palavra-chave ou escolha todos os jornais.</p>
+  {% else %}
+  <h2>Ainda não há notícias</h2>
+  <p>Elas aparecem aqui depois da próxima coleta. Recarregue a página em alguns minutos.</p>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if older_url or cursor %}
+<nav class="paginas" aria-label="Páginas de notícias">
+  {% if older_url %}<a class="botao" href="{{ older_url }}">Ver notícias mais antigas</a>{% endif %}
+  {% if cursor %}<a href="{{ newest_url }}">Voltar às mais recentes</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

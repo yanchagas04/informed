@@ -2,7 +2,7 @@
 
 Notícias de política dos principais jornais brasileiros em um só lugar, com aviso no celular.
 
-> **Em construção.** O banco, a API e a coleta estão prontos; notificações e site ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
+> **Em construção.** O banco, a API, a coleta e o site estão prontos; as notificações ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
 
 ## Como funciona
 
@@ -41,7 +41,7 @@ No site também é possível filtrar as notícias por jornal e por palavra-chave
 
 ## Como rodar
 
-Hoje rodam os testes e a API (que precisa do `DATABASE_URL` no `.env`):
+Hoje rodam os testes, a API e o site (que precisam do `DATABASE_URL` no `.env`):
 
 ```bash
 uv sync
@@ -49,7 +49,7 @@ docker compose up -d --wait db-test   # Postgres descartável dos testes
 uv run pytest
 
 cp .env.example .env                    # e preencha
-uv run informed                         # documentação em http://localhost:8000/docs
+uv run informed                         # site em http://localhost:8000, API em /docs
 ```
 
 O comando abaixo passará a funcionar quando a primeira versão estiver pronta. Será preciso ter o Docker e um projeto no Supabase.

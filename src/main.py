@@ -3,11 +3,16 @@ from collections.abc import Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi.exception_handlers import (
+    http_exception_handler,
+    request_validation_exception_handler,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from src.config import configure_logging, get_settings
-from src.services import article, health, job, root, source
+from src.config import configure_logging
+from src.services import article, health, job, page, source
 
 TAGS = [
     {"name": "Notícias", "description": "Consulta das notícias de política."},
@@ -49,15 +54,27 @@ async def cache_api_reads(
     return Response(body, headers=dict(response.headers) | cache)
 
 
-# Adicionado por último para envolver os demais: o 304 também leva os cabeçalhos de CORS.
-if site_url := get_settings().site_url:
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[site_url.rstrip("/")],
-        allow_methods=["GET"],
-    )
+def is_page(request: Request) -> bool:
+    return request.method == "GET" and not request.url.path.startswith("/api/")
 
-for module in (article, source, job, health, root):
+
+@app.exception_handler(StarletteHTTPException)
+async def handle_http_error(request: Request, error: StarletteHTTPException) -> Response:
+    """Nas páginas, o erro é HTML; na API, continua em JSON."""
+    if is_page(request) and error.status_code in page.ERRORS:
+        return page.render_error(request, error.status_code)
+    return await http_exception_handler(request, error)
+
+
+@app.exception_handler(RequestValidationError)
+async def handle_invalid_request(request: Request, error: RequestValidationError) -> Response:
+    if is_page(request):
+        # Em /noticia/abc, o que está errado é o endereço; em /?q=..., o filtro.
+        return page.render_error(request, 404 if request.path_params else 400)
+    return await request_validation_exception_handler(request, error)
+
+
+for module in (article, source, job, health, page):
     app.include_router(module.router)
 
 WEB = Path(__file__).parents[1] / "web"

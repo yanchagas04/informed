@@ -1,0 +1,20 @@
+{% extends "message.html" %}
+
+{% block title %}Receber avisos no celular | InFormed{% endblock %}
+
+{% block message %}
+<h1>Receba as notícias no celular</h1>
+{% if telegram_url %}
+<p>O InFormed publica as notícias novas em um canal gratuito do Telegram.</p>
+<ol>
+  <li>Instale o Telegram, se ainda não tiver.</li>
+  <li>Abra o canal e toque em “Entrar”.</li>
+  <li>Deixe as notificações do canal ativadas.</li>
+</ol>
+<a class="botao" href="{{ telegram_url }}">Abrir o canal no Telegram</a>
+<p class="nota">O canal traz notícias de todos os jornais. Os filtros do site não mudam os avisos.</p>
+{% else %}
+<p>Os avisos chegarão por um canal gratuito do Telegram, que ainda não foi aberto. Por enquanto, acompanhe as notícias pelo site.</p>
+<a class="botao" href="/noticias">Ver as notícias</a>
+{% endif %}
+{% endblock %}
