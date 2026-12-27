@@ -1,0 +1,154 @@
+/* Página inicial. Depende de palette.css e site.css. */
+html { scroll-behavior: smooth; }
+h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.1; letter-spacing: -.02em; }
+
+.capa { padding-block: clamp(2.5rem, 9vh, 6rem) clamp(3rem, 9vh, 6rem); }
+.capa h1 { max-width: 15ch; font-size: clamp(2.75rem, 8.4vw, 6.75rem); line-height: .96; letter-spacing: -.035em; }
+.capa p { max-width: 36rem; margin-top: 1.75rem; font-size: clamp(1.1875rem, 1.8vw, 1.375rem); }
+
+/* Os nomes são os botões: passar o mouse mostra a última manchete daquele jornal. */
+.fontes { padding-bottom: clamp(4rem, 12vh, 8rem); }
+.fontes h2 { font-size: 1.25rem; letter-spacing: 0; }
+.fontes ul { position: relative; display: flex; flex-wrap: wrap; gap: .25rem 2.25rem; margin-top: .75rem; padding-bottom: 6.5rem; }
+.fontes a {
+  display: block; padding-block: .25rem; color: var(--tinta);
+  font-size: clamp(1.625rem, 4vw, 3.25rem); font-weight: 500; line-height: 1.15; letter-spacing: -.02em; text-decoration: none;
+  transition: color .25s, opacity .25s;
+}
+.fontes p {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 5.5rem; padding: 1rem 0 0;
+  border-top: 2px solid var(--acao); font-size: 1.25rem; line-height: 1.35;
+  opacity: 0; clip-path: inset(0 100% 0 0); pointer-events: none;
+  transition: clip-path .5s cubic-bezier(.2, .8, .2, 1), opacity .2s;
+}
+.fontes li:hover p, .fontes li:focus-within p,
+.fontes ul:not(:has(li:hover, li:focus-within)) li:first-child p { opacity: 1; clip-path: inset(0); }
+.fontes li:hover a, .fontes li:focus-within a,
+.fontes ul:not(:has(li:hover, li:focus-within)) li:first-child a { color: var(--acao); }
+.fontes ul:has(li:hover) li:not(:hover) a { opacity: .62; }
+
+/* História: o palco fica parado e muda enquanto os textos passam. */
+.historia {
+  --fundo: color-mix(in srgb, var(--azul) 9%, var(--papel)); --letra: var(--tinta);
+  --altura: 5.25rem; --vao: .75rem; --passo: calc(var(--altura) + var(--vao));
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: clamp(2rem, 6vw, 5rem);
+  margin-inline: calc(50% - 50vw); padding-inline: max(var(--margem), calc(50vw - 33rem));
+  background: var(--fundo); color: var(--letra);
+  transition: background-color .7s, color .7s;
+}
+.historia[data-passo="1"] { --fundo: var(--azul); --letra: #fff; }
+.historia[data-passo="2"] { --fundo: color-mix(in srgb, var(--azul) 45%, #000); --letra: #fff; }
+.historia[data-passo="3"] { --fundo: var(--amarelo); --letra: #0f1b33; }
+/* As tiras são papel nos dois temas: o fundo do palco muda atrás delas. */
+.palco { --papel: #fff; --tinta: #0f1b33; --acao: var(--azul); --fio: #d5dbe8; order: 1; position: relative; height: 33rem; margin-block: 4rem; }
+.passos { padding-block: 4rem; }
+.passo { padding-block: 1.5rem; }
+.passo h3 { font-size: clamp(1.75rem, 3.6vw, 2.75rem); font-weight: 700; line-height: 1.08; letter-spacing: -.02em; }
+.passo p { max-width: 28rem; margin-top: 1rem; font-size: 1.25rem; }
+
+.viva .palco { position: sticky; top: calc(50vh - 16.5rem); margin-block: calc(50vh - 16.5rem); }
+.viva .passos { padding-block: 0; }
+.viva .passo { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; }
+
+.tira {
+  position: absolute; inset: 1.5rem 0 auto; z-index: 1; height: var(--altura); padding: .75rem 1.1rem; overflow: hidden;
+  background: var(--papel); color: var(--tinta); box-shadow: 0 .5rem 1.5rem rgb(15 27 51 / .16);
+  transform: translateY(calc(var(--i) * var(--passo)));
+  transition: transform .8s cubic-bezier(.3, .9, .25, 1), opacity .5s; transition-delay: calc(var(--i) * 45ms);
+}
+.tira strong { display: block; color: var(--acao); font-weight: 500; font-size: .9375rem; line-height: 1.3; }
+.tira span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 500; line-height: 1.25; }
+.tira i { display: block; width: 85%; height: .6rem; margin-top: .55rem; background: var(--fio); }
+.tira i + i { width: 55%; }
+
+/* Passo 0: cada um no seu canto */
+[data-passo="0"] .tira:nth-of-type(2) { transform: translate(-7%, 1rem) rotate(-7deg) scale(.86); }
+[data-passo="0"] .tira:nth-of-type(3) { transform: translate(9%, 7rem) rotate(5deg) scale(.86); }
+[data-passo="0"] .tira:nth-of-type(4) { transform: translate(-9%, 12.5rem) rotate(4deg) scale(.86); }
+[data-passo="0"] .tira:nth-of-type(5) { transform: translate(7%, 18.5rem) rotate(-6deg) scale(.86); }
+[data-passo="0"] .tira:nth-of-type(6) { transform: translate(-4%, 24rem) rotate(8deg) scale(.86); }
+
+/* Passo 2: só o jornal escolhido continua */
+.filtro {
+  position: absolute; inset: 1.5rem 0 auto; z-index: 2; padding: .7rem 1.1rem; background: var(--papel); color: var(--tinta);
+  border-left: .5rem solid var(--amarelo); opacity: 0; transform: translateY(-2rem); transition: transform .6s cubic-bezier(.3, .9, .25, 1), opacity .4s;
+}
+[data-passo="2"] .filtro { opacity: 1; transform: none; }
+[data-passo="2"] .tira { opacity: .13; transform: translateY(calc((var(--i) + 1) * var(--passo))) scale(.94); }
+[data-passo="2"] .tira > * { color: transparent; }
+[data-passo="2"] .tira:nth-of-type(2) { opacity: 0; }
+[data-passo="2"] .tira:nth-of-type(4) > * { color: inherit; }
+[data-passo="2"] .tira:nth-of-type(4) > strong { color: var(--acao); }
+[data-passo="2"] .tira:nth-of-type(4) { opacity: 1; z-index: 2; transform: translateY(calc(3.4rem + var(--vao))); }
+
+/* Passo 3: a notícia chega ao celular */
+.telefone {
+  position: absolute; inset: 0 0 0; width: min(19rem, 86%); margin-inline: auto;
+  padding-top: 3.25rem; text-align: center; color: #fff; font-size: 3.5rem; font-weight: 500; line-height: 1;
+  background: #0f1b33; border-radius: 2.75rem; opacity: 0; transform: translateY(5rem);
+  transition: transform .8s cubic-bezier(.3, .9, .25, 1), opacity .4s;
+}
+.telefone::before { content: ""; position: absolute; top: 1rem; left: 50%; width: 5rem; height: .4rem; border-radius: 1rem; background: #fff; opacity: .35; transform: translateX(-50%); }
+[data-passo="3"] .telefone { opacity: 1; transform: none; }
+[data-passo="3"] .tira { opacity: 0; transform: translateY(calc(var(--i) * var(--passo))) scale(.8); }
+[data-passo="3"] .tira:nth-of-type(4) {
+  opacity: 1; inset-inline: calc(50% - min(8.4rem, 38%)); border-radius: 1rem; height: calc(var(--altura) + 1rem);
+  transform: translateY(var(--chegada, 7rem)); animation: chegar .5s .75s;
+}
+@keyframes chegar { 20% { rotate: -2deg; } 45% { rotate: 2deg; } 70% { rotate: -1deg; } }
+
+/* Rumo: linha cheia até onde o projeto está, tracejada dali em diante */
+.rumo { padding-block: clamp(4rem, 12vh, 7rem) 2rem; }
+.rumo ol { list-style: none; display: grid; grid-template-columns: 2fr 1.2fr 1.3fr; margin-top: 3rem; }
+.rumo ol > li { position: relative; padding: 2rem 2.5rem 0 0; }
+.rumo ol > li::before { content: ""; position: absolute; inset: 0 0 auto; border-top: 4px solid var(--acao); transform-origin: left; transition: transform .9s cubic-bezier(.6, 0, .2, 1); }
+.rumo ol > li::after { content: ""; position: absolute; top: -.5rem; left: 0; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: var(--acao); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); }
+.rumo .obra::before { border-top-style: dashed; }
+.rumo .futuro::before { border-color: var(--fio); border-top-style: dashed; }
+.rumo .obra::before, .rumo .obra::after { transition-delay: .7s; }
+.rumo .obra::after { background: var(--amarelo); }
+.rumo .futuro::before, .rumo .futuro::after { transition-delay: 1.3s; }
+.rumo .futuro::after { background: var(--papel); border: 4px solid var(--tinta-suave); }
+.rumo .espera > li::before { transform: scaleX(0); }
+.rumo .espera > li::after { transform: scale(0); }
+.rumo h3 { font-size: 1.5rem; font-weight: 700; line-height: 1.2; }
+.rumo ul { margin-top: .75rem; }
+.rumo ul li { padding-block: .4rem; font-size: 1.125rem; line-height: 1.4; }
+
+.fecho { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.5rem 3rem; padding-top: clamp(3rem, 9vh, 5rem); }
+.fecho h2 { font-size: clamp(2rem, 5vw, 3.75rem); }
+
+@media (max-width: 44rem) {
+  .fontes ul { gap: 0 1.25rem; }
+  .historia { --altura: 4.25rem; --vao: .4rem; grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .palco, .viva .palco { order: 0; height: 25rem; margin-block: 0; }
+  .viva .palco { top: 0; z-index: 1; background: var(--fundo); transition: background-color .7s; }
+  /* Cobre as laterais, para as tiras giradas não ficarem sobre o texto que passa. */
+  .tira { inset-block-start: 1rem; padding: .5rem .85rem; }
+  .tira strong { font-size: .8125rem; }
+  .tira span { font-size: .9375rem; line-height: 1.2; }
+  .filtro { inset-block-start: 1rem; }
+  [data-passo="0"] .tira:nth-of-type(2) { transform: translate(-3%, .5rem) rotate(-5deg) scale(.86); }
+  [data-passo="0"] .tira:nth-of-type(3) { transform: translate(5%, 5rem) rotate(4deg) scale(.86); }
+  [data-passo="0"] .tira:nth-of-type(4) { transform: translate(-5%, 9.4rem) rotate(3deg) scale(.86); }
+  [data-passo="0"] .tira:nth-of-type(5) { transform: translate(3%, 14rem) rotate(-5deg) scale(.86); }
+  [data-passo="0"] .tira:nth-of-type(6) { transform: translate(-2%, 18.4rem) rotate(5deg) scale(.86); }
+  .telefone { padding-top: 2.75rem; font-size: 3rem; top: 1rem; bottom: -3rem; border-radius: 2.25rem 2.25rem 0 0; }
+  .viva .palco { overflow: hidden; overflow: clip; }
+  .viva .passo { min-height: 85vh; justify-content: start; padding-block: 1.5rem 0; }
+  .viva .passo:last-child { min-height: 60vh; }
+
+  .rumo ol { grid-template-columns: minmax(0, 1fr); }
+  .rumo ol > li { padding: 0 0 2.5rem 2.25rem; }
+  .rumo ol > li::before { inset: .5rem auto 0 .5rem; border-top: 0; border-left: 4px solid var(--acao); transform-origin: top; }
+  .rumo ol > li::after { top: .3rem; }
+  .rumo .obra::before { border-left-style: dashed; }
+  .rumo .futuro::before { border-left: 4px dashed var(--fio); }
+  .rumo .espera > li::before { transform: scaleY(0); }
+}
+
+/* Tela baixa ou muito ampliada: o palco preso cobriria o texto. */
+@media (max-height: 34rem) {
+  .viva .palco { position: relative; top: 0; margin-block: 2rem; }
+  .viva .passo { min-height: 0; padding-block: 1.5rem; }
+}

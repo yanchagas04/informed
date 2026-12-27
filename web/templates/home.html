@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+
+{% block title %}InFormed: a política dos jornais brasileiros em um só lugar{% endblock %}
+{% block meta %}
+  <meta name="description" content="O InFormed reúne as notícias de política dos principais jornais brasileiros em uma lista só, com filtros e link para a matéria original.">
+  <link rel="stylesheet" href="/static/home.css">
+  <script src="/static/home.js" defer></script>
+{% endblock %}
+
+{% block content %}
+<section class="capa">
+  <h1>A política dos jornais brasileiros em um só lugar</h1>
+  <p>O InFormed junta as notícias de política de cada jornal em uma lista só. Você lê o resumo aqui e a matéria no site de quem publicou.</p>
+  <div class="acoes">
+    <a class="botao" href="/noticias">Ver as notícias</a>
+    <a href="#como-funciona">Como funciona</a>
+  </div>
+</section>
+
+<section class="fontes" aria-labelledby="fontes-titulo">
+  <h2 id="fontes-titulo">A última de cada jornal</h2>
+  <ul>
+    {% for source, article in latest %}
+    <li>
+      <a href="/noticias?source={{ source.slug|urlencode }}">{{ source.name }}</a>
+      <p>{{ article.title if article else "Ainda sem notícias" }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+
+{# O palco muda conforme o passo que está na tela (home.js). Sem JavaScript, fica no passo da lista. #}
+<section class="historia" id="como-funciona" data-passo="1" aria-labelledby="historia-titulo">
+  <h2 id="historia-titulo" class="oculto">Como funciona</h2>
+  <div class="palco" aria-hidden="true">
+    <div class="telefone">{% if latest|length > 2 and latest[2][1] %}{{ latest[2][1].published_at|clock }}{% endif %}</div>
+    <p class="filtro">Jornal: <strong>{{ latest[2][0].name if latest|length > 2 }}</strong></p>
+    {% for source, article in latest[:5] %}
+    <div class="tira" style="--i: {{ loop.index0 }}">
+      <strong>{{ source.name }}</strong>
+      {% if article %}<span>{{ article.title }}</span>{% else %}<i></i><i></i>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  <div class="passos">
+    <div class="passo">
+      <h3>Cada jornal publica no seu canto</h3>
+      <p>Para saber o que saiu sobre política, você abre um site, depois outro, depois outro.</p>
+    </div>
+    <div class="passo">
+      <h3>O InFormed põe tudo em ordem</h3>
+      <p>Ele lê os feeds dos jornais e monta uma lista única, da notícia mais recente à mais antiga.</p>
+    </div>
+    <div class="passo">
+      <h3>Você fica com o que interessa</h3>
+      <p>Filtre por jornal ou por palavra-chave. O endereço guarda o filtro, então dá para salvar ou mandar para alguém.</p>
+    </div>
+    <div class="passo">
+      <h3>Em breve, a notícia vai até você</h3>
+      <p>Um canal gratuito no Telegram vai avisar no celular quando sair notícia nova. Esta parte está em construção.</p>
+    </div>
+  </div>
+</section>
+
+<section class="rumo" aria-labelledby="rumo-titulo">
+  <h2 id="rumo-titulo">O que já existe e o que vem depois</h2>
+  <ol>
+    <li class="pronto">
+      <h3>Já funciona</h3>
+      <ul>
+        <li><a href="/noticias">Lista única</a> com as notícias de {{ latest|length }} jornais</li>
+        <li>Filtro por jornal e por palavra-chave</li>
+        <li>Página de cada notícia, com resumo e link para a matéria original</li>
+        <li><a href="/docs">API aberta</a> para quem quiser usar os dados</li>
+      </ul>
+    </li>
+    <li class="obra">
+      <h3>Em construção</h3>
+      <ul>
+        <li><a href="/notificacoes">Avisos no celular</a> por um canal do Telegram</li>
+      </ul>
+    </li>
+    <li class="futuro">
+      <h3>Planejado</h3>
+      <ul>
+        <li>Checagem de fatos na página de cada notícia</li>
+        <li>Jornais que não oferecem feed</li>
+      </ul>
+    </li>
+  </ol>
+</section>
+
+<section class="fecho">
+  <h2>Veja o que saiu agora</h2>
+  <a class="botao" href="/noticias">Ver as notícias</a>
+</section>
+{% endblock %}

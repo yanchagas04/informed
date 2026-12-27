@@ -11,6 +11,7 @@ class Settings(BaseSettings):
     database_url: SecretStr
     site_url: str | None = None
     collect_token: SecretStr | None = None
+    telegram_url: str | None = None
 
 
 @lru_cache

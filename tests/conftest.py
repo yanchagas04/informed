@@ -17,7 +17,6 @@ from src.database import build_engine
 SCRIPTS = sorted((Path(__file__).parent.parent / "supabase").glob("*.sql"))
 # A aplicação exige DATABASE_URL ao ser importada. Este valor falso tem prioridade sobre o .env.
 os.environ["DATABASE_URL"] = "postgresql://ninguem@127.0.0.1:1/nada"
-os.environ["SITE_URL"] = "http://localhost:5173"
 
 SERVER_URL = os.getenv("TEST_DATABASE_URL", "postgresql://postgres:test@127.0.0.1:54329/postgres")
 

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set description = article.summary or "Notícia de " ~ article.source.name ~ " no InFormed." %}
+
+{% block title %}{{ article.title }} | InFormed{% endblock %}
+
+{% block meta %}
+  <meta name="description" content="{{ description }}">
+  <link rel="canonical" href="{{ site_url }}/noticia/{{ article.id }}">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="InFormed">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="{{ article.title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:url" content="{{ site_url }}/noticia/{{ article.id }}">
+  <meta property="og:image" content="{{ article.image_url if article.image_url is web_url else site_url ~ "/assets/icon.png" }}">
+{% endblock %}
+
+{% block content %}
+<article class="materia{% if article.image_url is web_url %} com-foto{% endif %}">
+  {% if article.image_url is web_url %}
+  <div class="foto" style="view-transition-name: foto-{{ article.id }}"><img src="{{ article.image_url }}" alt="" referrerpolicy="no-referrer"></div>
+  {% endif %}
+  <div class="materia-texto">
+    <h1>{{ article.title }}</h1>
+    <p class="origem"><span class="jornal">{{ article.source.name }}</span> <time datetime="{{ article.published_at.isoformat() }}">{{ article.published_at|full_date }}</time></p>
+    {% if article.summary %}<p class="lide">{{ article.summary }}</p>{% endif %}
+    <div class="acoes">
+      {% if article.url is web_url %}<a class="botao" href="{{ article.url }}">Ler a matéria original</a>{% endif %}
+      <a href="/noticias">Ver todas as notícias</a>
+    </div>
+  </div>
+</article>
+{% endblock %}

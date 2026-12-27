@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import or_, tuple_
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import distinct_on, insert
 from sqlmodel import Session, col, select
 
 from src.models import Article, Delivery, NewArticle, Source
@@ -43,6 +43,20 @@ class ArticleController:
 
     def get(self, article_id: int) -> Article | None:
         return self.session.get(Article, article_id)
+
+    def latest_by_source(self) -> list[Article]:
+        """A última notícia de cada jornal, das mais recentes para as mais antigas."""
+        query = (
+            select(Article)
+            .ext(distinct_on(col(Article.source_id)))
+            .order_by(
+                col(Article.source_id),
+                col(Article.published_at).desc(),
+                col(Article.id).desc(),
+            )
+        )
+        found = self.session.exec(query).all()
+        return sorted(found, key=lambda article: article.published_at, reverse=True)
 
     def get_many(self, article_ids: list[int]) -> list[Article]:
         query = (

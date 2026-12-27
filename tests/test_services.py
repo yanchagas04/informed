@@ -69,14 +69,10 @@ def test_article_detail_and_not_found(db_client: TestClient, session: Session) -
 
 def test_reads_are_cached_by_etag(db_client: TestClient) -> None:
     first = db_client.get("/api/sources")
-    again = db_client.get(
-        "/api/sources",
-        headers={"If-None-Match": first.headers["etag"], "Origin": "http://localhost:5173"},
-    )
+    again = db_client.get("/api/sources", headers={"If-None-Match": first.headers["etag"]})
 
     assert first.headers["cache-control"] == "public, max-age=60"
     assert again.status_code == 304
-    assert again.headers["access-control-allow-origin"] == "http://localhost:5173"
 
 
 def test_health_has_no_cache(client: TestClient) -> None:
@@ -181,20 +177,3 @@ def test_collect_skips_a_concurrent_round(client: TestClient) -> None:
     client.post("/api/jobs/collect", headers=AUTH)
 
     assert runs == [1, 1]  # a trava foi liberada para a rodada seguinte
-
-
-def test_root_is_a_page_linking_to_the_docs(client: TestClient) -> None:
-    response = client.get("/")
-
-    assert response.headers["content-type"].startswith("text/html")
-    assert 'href="/docs"' in response.text
-
-
-def test_favicon_is_served_and_linked(client: TestClient) -> None:
-    assert 'href="/assets/favicon.ico"' in client.get("/").text
-    assert client.get("/assets/favicon.ico").status_code == 200
-
-
-def test_page_uses_the_shared_palette(client: TestClient) -> None:
-    assert 'href="/static/palette.css"' in client.get("/").text
-    assert "--acao" in client.get("/static/palette.css").text
