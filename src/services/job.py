@@ -7,6 +7,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from src.config import Settings, get_settings
+from src.jobs.collector import run_round
 from src.schemas import CollectResponse, ErrorResponse
 
 router = APIRouter(prefix="/api/jobs", tags=["Tarefas"])
@@ -31,8 +32,8 @@ def require_collect_token(
 
 
 def get_collector() -> Callable[[], None]:
-    """A rodada de coleta. Ligar aqui o coletor quando `src/jobs` existir."""
-    raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Coletor ainda não disponível")
+    """A rodada de coleta; uma dependência, para os testes a trocarem."""
+    return run_round
 
 
 def run_exclusively(collect: Callable[[], None]) -> None:
@@ -54,7 +55,6 @@ def run_exclusively(collect: Callable[[], None]) -> None:
     dependencies=[Depends(require_collect_token)],
     responses={
         401: {"model": ErrorResponse, "description": "Token ausente ou inválido"},
-        503: {"model": ErrorResponse, "description": "Coletor ainda não disponível"},
     },
 )
 def collect_news(

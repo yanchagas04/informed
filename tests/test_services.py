@@ -9,6 +9,7 @@ from sqlmodel import Session, select
 from src.config import Settings, get_settings
 from src.controllers import ArticleController
 from src.database import get_session
+from src.jobs.collector import run_round
 from src.main import app
 from src.models import NewArticle, Source
 from src.services.job import get_collector, run_exclusively
@@ -91,8 +92,8 @@ def test_collect_requires_token(client: TestClient) -> None:
     assert client.post("/api/jobs/collect", headers=wrong).status_code == 401
 
 
-def test_collect_is_unavailable_without_collector(client: TestClient) -> None:
-    assert client.post("/api/jobs/collect", headers=AUTH).status_code == 503
+def test_collect_uses_the_real_collector() -> None:
+    assert get_collector() is run_round
 
 
 def test_collect_runs_in_background(client: TestClient) -> None:
