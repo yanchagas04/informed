@@ -9,14 +9,21 @@ h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.
 /* Os nomes são os botões: passar o mouse mostra a última manchete daquele jornal. */
 .fontes { padding-bottom: clamp(4rem, 12vh, 8rem); }
 .fontes h2 { font-size: 1.25rem; letter-spacing: 0; }
-.fontes ul { position: relative; display: flex; flex-wrap: wrap; gap: .25rem 2.25rem; margin-top: .75rem; padding-bottom: 6.5rem; }
+.fontes ul {
+  --linhas: 3; /* quantas linhas da manchete cabem embaixo dos nomes */
+  position: relative; display: flex; flex-wrap: wrap; gap: .25rem 2.25rem; margin-top: .75rem;
+  padding-bottom: calc(var(--linhas) * 1.6875rem + 2rem);
+}
 .fontes a {
   display: block; padding-block: .25rem; color: var(--tinta);
   font-size: clamp(1.625rem, 4vw, 3.25rem); font-weight: 500; line-height: 1.15; letter-spacing: -.02em; text-decoration: none;
   transition: color .25s, opacity .25s;
 }
 .fontes p {
-  position: absolute; left: 0; right: 0; bottom: 0; height: 5.5rem; padding: 1rem 0 0;
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1rem 0 0;
+  /* Altura de linhas inteiras: o que passar termina em reticências, nunca cortado ao meio. */
+  height: calc(var(--linhas) * 1.35em + 1rem + 2px);
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--linhas); overflow: hidden;
   border-top: 2px solid var(--acao); font-size: 1.25rem; line-height: 1.35;
   opacity: 0; clip-path: inset(0 100% 0 0); pointer-events: none;
   transition: clip-path .5s cubic-bezier(.2, .8, .2, 1), opacity .2s;
@@ -119,7 +126,7 @@ h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.
 .fecho h2 { font-size: clamp(2rem, 5vw, 3.75rem); }
 
 @media (max-width: 44rem) {
-  .fontes ul { gap: 0 1.25rem; }
+  .fontes ul { --linhas: 4; gap: 0 1.25rem; }
   .historia { --altura: 4.25rem; --vao: .4rem; grid-template-columns: minmax(0, 1fr); gap: 0; }
   .palco, .viva .palco { order: 0; height: 25rem; margin-block: 0; }
   .viva .palco { top: 0; z-index: 1; background: var(--fundo); transition: background-color .7s; }
