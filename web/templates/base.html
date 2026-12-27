@@ -6,6 +6,18 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}InFormed: notícias de política{% endblock %}</title>
   {% block meta %}<meta name="description" content="As notícias de política dos jornais brasileiros em um só lugar.">{% endblock %}
+  {# Prévia do link no WhatsApp, Telegram e redes sociais. #}
+  {% block social %}{% if request.state.site_url %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="InFormed">
+  <meta property="og:locale" content="pt_BR">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="As notícias de política dos jornais brasileiros em um só lugar.">
+  <meta property="og:url" content="{{ request.state.site_url }}{{ request.url.path }}">
+  <meta property="og:image" content="{{ request.state.site_url }}/assets/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  {% endif %}{% endblock %}
   <link rel="icon" href="/assets/favicon.ico" sizes="16x16 32x32 48x48">
   <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

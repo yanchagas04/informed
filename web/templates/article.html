@@ -5,14 +5,18 @@
 
 {% block meta %}
   <meta name="description" content="{{ description }}">
-  <link rel="canonical" href="{{ site_url }}/noticia/{{ article.id }}">
+  <link rel="canonical" href="{{ request.state.site_url }}/noticia/{{ article.id }}">
+{% endblock %}
+
+{% block social %}
+  {% set site_url = request.state.site_url %}
   <meta property="og:type" content="article">
   <meta property="og:site_name" content="InFormed">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:title" content="{{ article.title }}">
   <meta property="og:description" content="{{ description }}">
   <meta property="og:url" content="{{ site_url }}/noticia/{{ article.id }}">
-  <meta property="og:image" content="{{ article.image_url if article.image_url is web_url else site_url ~ "/assets/icon.png" }}">
+  <meta property="og:image" content="{{ article.image_url if article.image_url is web_url else site_url ~ "/assets/og.png" }}">
 {% endblock %}
 
 {% block content %}
