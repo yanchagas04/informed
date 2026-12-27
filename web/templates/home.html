@@ -3,8 +3,8 @@
 {% block title %}InFormed: a política dos jornais brasileiros em um só lugar{% endblock %}
 {% block meta %}
   <meta name="description" content="O InFormed reúne as notícias de política dos principais jornais brasileiros em uma lista só, com filtros e link para a matéria original.">
-  <link rel="stylesheet" href="/static/home.css">
-  <script src="/static/home.js" defer></script>
+  <link rel="stylesheet" href="{{ static_url('home.css') }}">
+  <script src="{{ static_url('home.js') }}" defer></script>
 {% endblock %}
 
 {% block content %}

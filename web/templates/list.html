@@ -37,13 +37,16 @@
         <label for="until">Até</label>
         <input id="until" name="until" type="date" value="{{ until }}">
       </div>
-      <button class="botao" type="submit">Filtrar</button>
+      <button class="botao" type="submit">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+        <span>Filtrar</span>
+      </button>
     </form>
     {% if filtered %}<a class="limpar" href="/noticias">Limpar filtros</a>{% endif %}
 </div>
 
 {% if articles %}
-<script src="/static/list.js" defer></script>
+<script src="{{ static_url('list.js') }}" defer></script>
 <h2 class="oculto">Lista de notícias</h2>
 <ul class="lista">
   {% for article in articles %}
