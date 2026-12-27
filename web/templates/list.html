@@ -1,15 +1,16 @@
 {% extends "base.html" %}
 {% set term = q|trim %}
-{% set filtered = term or source %}
+{% set filtered = term or source or period %}
 
-{% block title %}{% if filtered %}{{ self.heading()|striptags|trim }} | InFormed{% else %}{{ super() }}{% endif %}{% endblock %}
+{% block title %}{% if filtered %}{{ self.heading()|striptags|trim }}{% if page > 1 %}, página {{ page }}{% endif %} | InFormed{% elif page > 1 %}Notícias, página {{ page }} | InFormed{% else %}{{ super() }}{% endif %}{% endblock %}
 
 {% block content %}
 <div class="abertura">
     <h1>{% block heading %}
       {%- if not filtered %}O que os jornais publicam sobre política
-      {%- elif term %}Notícias com “{{ term }}”{% if source_name %} ({{ source_name }}){% endif %}
-      {%- else %}Notícias: {{ source_name or "jornal desconhecido" }}{% endif -%}
+      {%- elif term %}Notícias com “{{ term }}”{% if source_name %} ({{ source_name }}){% endif %}{% if period %} {{ period }}{% endif %}
+      {%- elif source %}Notícias: {{ source_name or "jornal desconhecido" }}{% if period %} {{ period }}{% endif %}
+      {%- else %}Notícias {{ period }}{% endif -%}
     {% endblock %}</h1>
     {% if not filtered and sources|length > 1 %}
     <p>Manchetes de {{ sources[:-1]|map(attribute="name")|join(", ") }} e {{ sources[-1].name }}, das mais recentes às mais antigas.</p>
@@ -28,12 +29,21 @@
           {% endfor %}
         </select>
       </div>
+      <div>
+        <label for="since">De</label>
+        <input id="since" name="since" type="date" value="{{ since }}">
+      </div>
+      <div>
+        <label for="until">Até</label>
+        <input id="until" name="until" type="date" value="{{ until }}">
+      </div>
       <button class="botao" type="submit">Filtrar</button>
     </form>
     {% if filtered %}<a class="limpar" href="/noticias">Limpar filtros</a>{% endif %}
 </div>
 
 {% if articles %}
+<script src="/static/list.js" defer></script>
 <h2 class="oculto">Lista de notícias</h2>
 <ul class="lista">
   {% for article in articles %}
@@ -55,7 +65,11 @@
 <div class="vazio">
   {% if filtered %}
   <h2>Nenhuma notícia encontrada</h2>
-  <p>Tente outra palavra-chave ou escolha todos os jornais.</p>
+  {% if inverted %}
+  <p>A data em “De” é posterior à data em “Até”. Troque as datas e filtre de novo.</p>
+  {% else %}
+  <p>Tente outra palavra-chave, outro período ou escolha todos os jornais.</p>
+  {% endif %}
   {% else %}
   <h2>Ainda não há notícias</h2>
   <p>Elas aparecem aqui depois da próxima coleta. Recarregue a página em alguns minutos.</p>
@@ -63,10 +77,19 @@
 </div>
 {% endif %}
 
-{% if older_url or cursor %}
+{% if pages > 1 %}
 <nav class="paginas" aria-label="Páginas de notícias">
-  {% if older_url %}<a class="botao" href="{{ older_url }}">Ver notícias mais antigas</a>{% endif %}
-  {% if cursor %}<a href="{{ newest_url }}">Voltar às mais recentes</a>{% endif %}
+  {% if page > 1 %}<a href="{{ page_url(page - 1) }}" rel="prev">Anterior</a>{% endif %}
+  <ul>
+    {% for number in page_numbers %}
+    <li>
+      {% if number is none %}<span>…</span>
+      {% else %}<a href="{{ page_url(number) }}" aria-label="Página {{ number }}"{% if number == page %} aria-current="page"{% endif %}>{{ number }}</a>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if page < pages %}<a href="{{ page_url(page + 1) }}" rel="next">Próxima</a>{% endif %}
 </nav>
 {% endif %}
 {% endblock %}

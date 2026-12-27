@@ -192,7 +192,7 @@ Variáveis de ambiente:
 
 | Rota | Retorno |
 |---|---|
-| `GET /api/articles?source=&q=&cursor=` | Lista com filtro por jornal e palavra-chave |
+| `GET /api/articles?source=&q=&since=&until=&cursor=` | Lista com filtro por jornal, palavra-chave e período |
 | `GET /api/articles/{id}` | Uma notícia |
 | `GET /api/sources` | Jornais disponíveis |
 | `POST /api/jobs/collect` | 202; inicia uma rodada de coleta (exige token) |
@@ -203,7 +203,7 @@ As respostas `GET` de `/api` levam `Cache-Control: public, max-age=60` e `ETag`.
 ## Site
 
 - `/`: apresentação do projeto, com a última notícia de cada jornal. O que existe e o que está planejado aparece em `home.html`: atualize ao concluir uma etapa.
-- `/noticias`: lista. Os filtros ficam na URL e valem só para o site, não para as notificações.
+- `/noticias`: lista, 20 por página, com filtro por jornal, palavra-chave e período. Os filtros ficam na URL e valem só para o site, não para as notificações.
 - `/noticia/:id`: título, resumo, jornal, data e botão para a matéria original. O fact check entrará aqui no futuro.
 - `/notificacoes`: convite e link para o canal do Telegram.
 
@@ -212,15 +212,17 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - As rotas das páginas ficam em `services/page.py`, com `include_in_schema=False`, para não aparecerem no Swagger.
 - Elas usam os controllers diretamente. Não faça requisições HTTP à própria API.
 - Os templates herdam de `web/templates/base.html`. Os arquivos de `web/static/` são servidos em `/static`.
-- Os filtros são um formulário `GET`, e a paginação é um link com `?cursor=`. As páginas funcionam sem JavaScript.
+- Os filtros são um formulário `GET`, e a paginação são links numerados com `?page=` (a API usa `cursor`). As páginas funcionam sem JavaScript.
+- `since` e `until` são dias (`AAAA-MM-DD`) no horário de Brasília, ambos incluídos, no site e na API.
 - Mantenha o escape automático do Jinja2: não use `|safe` em textos dos feeds. Só gere links para URLs `http` ou `https`.
 - `/noticia/:id` leva as tags Open Graph (título, resumo e imagem), para a prévia ao compartilhar. Notícia inexistente mostra uma página 404 em HTML.
 - Site e API têm a mesma origem, então não há CORS.
 - Toda página tem as tags Open Graph, com `web/assets/og.png` como imagem (1200 × 630). Em `/noticia/:id`, vale a foto da notícia, se houver.
 - Erros 400 e 404 fora de `/api` são páginas HTML (`error.html`); em `/api`, continuam em JSON. A escolha é feita em `main.py`.
 - As datas aparecem no horário de Brasília, pelos filtros Jinja2 de `services/page.py`.
-- O cabeçalho leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
-- `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. É o único JavaScript do site.
+- O rodapé leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
+- O JavaScript do site é pontual. `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. `list.js` abre a prévia da notícia enquanto o dedo está sobre ela em `/noticias`.
+- No celular (até 44rem), o menu do cabeçalho abre por um botão (`popover`, sem JavaScript) e a lista não mostra fotos; a foto aparece na prévia.
 - `message.html` é a base das páginas de um só recado (avisos e erros).
 
 ### Identidade visual
@@ -239,7 +241,7 @@ As cores ficam em `web/static/palette.css`, importado por toda página. Use as v
 
 - Fonte: Jost (400, 500 e 700), com `"Century Gothic", system-ui, sans-serif` como reserva.
 - Os azulejos ficam só na logo. Não os use como decoração nas páginas.
-- Fotos das notícias aparecem limpas, à esquerda, sem recorte decorativo. Notícia sem foto não reserva espaço para ela. Na lista, o dia e a hora ficam na ponta direita de cada notícia.
+- Fotos das notícias aparecem limpas, à esquerda, sem recorte decorativo. Notícia sem foto não reserva espaço para ela. No celular, a lista não mostra fotos. Na lista, o dia e a hora ficam na ponta direita de cada notícia.
 - O CSS das páginas fica em `web/static/site.css`, e o da inicial, em `home.css`. Animações respondem ao mouse ou à rolagem e são desligadas com `prefers-reduced-motion`. O contorno de foco é amarelo com borda em `--tinta`, porque o amarelo sozinho não tem contraste no fundo claro. Mantenha o nível AA das WCAG 2.1.
 - Logo em `web/assets/`: `logo.svg` em fundo claro, `logo-dark.svg` em fundo escuro e `icon.svg` só com o símbolo. Abaixo de 64 px, use `favicon.svg`.
 
