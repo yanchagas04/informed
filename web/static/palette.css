@@ -1,0 +1,23 @@
+/* Paleta do InFormed, a mesma da logo. Toda página importa este arquivo.
+   Regras de uso em AGENTS.md, seção "Identidade visual". */
+:root {
+  /* Cores da marca: não mudam com o tema. */
+  --azul: #1746a2;
+  --azul-vivo: #3d72e6; /* o azul da logo em fundo escuro */
+  --amarelo: #f2b705;
+
+  /* Cores por função: mudam com o tema. Prefira estas nas páginas. */
+  --papel: #fff;    /* fundo */
+  --tinta: #0f1b33; /* texto */
+  --fio: #d5dbe8;   /* divisórias */
+  --acao: #1746a2;  /* links e botões */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --papel: #0f1b33;
+    --tinta: #eef1f8;
+    --fio: #2b3a5e;
+    --acao: #8fb0ff;
+  }
+}
