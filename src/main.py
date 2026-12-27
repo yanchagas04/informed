@@ -1,12 +1,13 @@
 import hashlib
 from collections.abc import Awaitable, Callable
+from pathlib import Path
 
-import uvicorn
 from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from src.config import get_settings
-from src.services import article, health, job, source
+from src.services import article, health, job, root, source
 
 TAGS = [
     {"name": "Notícias", "description": "Consulta das notícias de política."},
@@ -54,10 +55,9 @@ if site_url := get_settings().site_url:
         allow_methods=["GET"],
     )
 
-for module in (article, source, job, health):
+for module in (article, source, job, health, root):
     app.include_router(module.router)
 
-
-def run() -> None:
-    """Sobe o servidor de desenvolvimento (`uv run informed`)."""
-    uvicorn.run("src.main:app", reload=True, reload_dirs=["src"])
+WEB = Path(__file__).parents[1] / "web"
+for folder in ("assets", "static"):
+    app.mount(f"/{folder}", StaticFiles(directory=WEB / folder), name=folder)

@@ -11,7 +11,7 @@ from src.controllers import ArticleController
 from src.database import get_session
 from src.main import app
 from src.models import NewArticle, Source
-from src.services.job import get_collector
+from src.services.job import get_collector, run_exclusively
 
 NOW = datetime(2026, 12, 22, 12, 0, tzinfo=UTC)
 AUTH = {"Authorization": "Bearer segredo"}
@@ -104,3 +104,96 @@ def test_collect_runs_in_background(client: TestClient) -> None:
     assert response.status_code == 202
     assert response.json() == {"status": "accepted"}
     assert runs == [1]
+
+
+def test_sources_are_listed_by_name(db_client: TestClient) -> None:
+    sources = db_client.get("/api/sources").json()
+
+    assert [s["slug"] for s in sources] == [
+        "cnn_brasil",
+        "estadao",
+        "folha_de_sao_paulo",
+        "g1",
+        "o_antagonista",
+    ]
+    assert sources[3] == {"slug": "g1", "name": "G1"}
+
+
+def test_empty_list(db_client: TestClient) -> None:
+    assert db_client.get("/api/articles").json() == {"items": [], "next_cursor": None}
+
+
+def test_list_filters_by_source_and_keyword(db_client: TestClient, session: Session) -> None:
+    for slug, title, summary in [
+        ("g1", "Senado vota reforma", ""),
+        ("estadao", "Agenda do dia", "O SENADO se reúne"),
+        ("estadao", "Juros sobem 1%", ""),
+    ]:
+        source = session.exec(select(Source).where(Source.slug == slug)).one()
+        article = NewArticle(
+            title=title, summary=summary, url=f"https://example.com/{title}", published_at=NOW
+        )
+        ArticleController(session).save_new(source.id, [article], notify=False)
+
+    def titles(**params: str) -> set[str]:
+        return {a["title"] for a in db_client.get("/api/articles", params=params).json()["items"]}
+
+    assert titles(source="estadao") == {"Agenda do dia", "Juros sobem 1%"}
+    assert titles(q="senado") == {"Senado vota reforma", "Agenda do dia"}
+    assert titles(q="senado", source="g1") == {"Senado vota reforma"}
+    assert titles(q="%") == {"Juros sobem 1%"}  # `%` é texto, não curinga
+    assert titles(source="inexistente") == set()
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        f"/api/articles?source={'a' * 51}",
+        f"/api/articles?q={'a' * 101}",
+        f"/api/articles?cursor={'a' * 201}",
+        "/api/articles/abc",
+        f"/api/articles/{2**63}",
+    ],
+)
+def test_invalid_parameters(db_client: TestClient, path: str) -> None:
+    assert db_client.get(path).status_code == 422
+
+
+def test_collect_is_closed_without_configured_token(client: TestClient) -> None:
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        database_url=SecretStr("x"), collect_token=None
+    )
+
+    assert client.post("/api/jobs/collect", headers=AUTH).status_code == 401
+
+
+def test_collect_skips_a_concurrent_round(client: TestClient) -> None:
+    runs: list[int] = []
+
+    def collect() -> None:
+        runs.append(1)
+        run_exclusively(lambda: runs.append(2))  # chega enquanto a primeira roda
+
+    app.dependency_overrides[get_collector] = lambda: collect
+
+    client.post("/api/jobs/collect", headers=AUTH)
+    client.post("/api/jobs/collect", headers=AUTH)
+
+    assert runs == [1, 1]  # a trava foi liberada para a rodada seguinte
+
+
+def test_root_is_a_page_linking_to_the_docs(client: TestClient) -> None:
+    response = client.get("/")
+
+    assert response.headers["content-type"].startswith("text/html")
+    assert 'href="/docs"' in response.text
+
+
+def test_favicon_is_served_and_linked(client: TestClient) -> None:
+    assert 'href="/assets/favicon.ico"' in client.get("/").text
+    assert client.get("/assets/favicon.ico").status_code == 200
+
+
+def test_page_uses_the_shared_palette(client: TestClient) -> None:
+    assert 'href="/static/palette.css"' in client.get("/").text
+    assert "--acao" in client.get("/static/palette.css").text
