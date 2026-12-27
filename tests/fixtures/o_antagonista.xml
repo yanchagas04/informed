@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" >
+<channel>
+<title>Política</title>
+<link>https://example.com</link>
+<item>
+<title>Notícia do Brasil</title>
+<link>https://oantagonista.com.br/brasil/noticia/</link>
+<description><![CDATA[<p><img src="https://example.com/wp.jpg" alt="" />Resumo da notícia fictícia...</p>
+<p>The post <a href="https://oantagonista.com.br/brasil/noticia/">Notícia do Brasil</a> appeared first on <a href="https://oantagonista.com.br">O Antagonista</a>.</p>]]></description>
+<pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+</item>
+<item>
+<title>Receita de bolo</title>
+<link>https://oantagonista.com.br/ladooa/variedades/receita/</link>
+<description><![CDATA[<p><img src="https://example.com/wp.jpg" alt="" />Resumo da notícia fictícia...</p>
+<p>The post <a href="https://oantagonista.com.br/ladooa/variedades/receita/">Receita de bolo</a> appeared first on <a href="https://oantagonista.com.br">O Antagonista</a>.</p>]]></description>
+<pubDate>Tue, 22 Dec 2026 12:00:00 +0000</pubDate>
+</item>
+</channel>
+</rss>

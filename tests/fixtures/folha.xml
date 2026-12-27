@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<rss version="2.0" >
+<channel>
+<title>Política</title>
+<link>https://example.com</link>
+<item>
+<title>Eleição fictícia tem novo calendário</title>
+<link>https://redir.folha.com.br/redir/online/poder/rss091/*https://www1.folha.uol.com.br/poder/2026/12/eleicao.shtml</link>
+<description><![CDATA[O <a href="https://example.com">TSE</a> (Tribunal Superior Eleitoral) divulgou a decisão.
+<a href="https://example.com">Leia mais</a> (12/22/2026 - 10h51)]]></description>
+<pubDate>22 Dec 2026 10:51:00 -0300</pubDate>
+</item>
+</channel>
+</rss>

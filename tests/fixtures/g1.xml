@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:media="http://search.yahoo.com/mrss/">
+<channel>
+<title>Política</title>
+<link>https://example.com</link>
+<item>
+<title>Senado aprova projeto fictício</title>
+<link>https://g1.globo.com/politica/noticia/2026/12/22/senado-aprova.ghtml</link>
+<atom:subtitle>Texto segue para a Câmara.</atom:subtitle>
+<description><![CDATA[<img src="https://example.com/g1-texto.jpg" /><br /> A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. A matéria completa continua por muitos parágrafos e não pode ser copiada. ]]></description>
+<media:content url="https://example.com/g1.jpg" medium="image"/>
+<pubDate>Tue, 22 Dec 2026 12:00:00 -0000</pubDate>
+</item>
+</channel>
+</rss>

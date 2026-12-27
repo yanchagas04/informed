@@ -57,7 +57,10 @@ def session(engine: Engine) -> Iterator[Session]:
     with engine.begin() as connection:
         connection.execute(text("truncate articles, deliveries restart identity"))
         connection.execute(
-            text("update sources set etag = null, last_fetched_at = null, last_error = null")
+            text(
+                "update sources set etag = null, last_modified = null,"
+                " last_fetched_at = null, last_error = null"
+            )
         )
     with Session(engine) as session:
         yield session

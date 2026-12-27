@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from src.config import get_settings
+from src.config import configure_logging, get_settings
 from src.services import article, health, job, root, source
 
 TAGS = [
@@ -15,6 +15,8 @@ TAGS = [
     {"name": "Tarefas", "description": "Rotinas internas, protegidas por token."},
     {"name": "Serviço", "description": "Situação da API."},
 ]
+
+configure_logging()
 
 app = FastAPI(
     title="Informed API",
