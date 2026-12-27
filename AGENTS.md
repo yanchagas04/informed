@@ -30,6 +30,7 @@ Marque cada etapa ao concluí-la.
 ```
 src/
   main.py        cria o app FastAPI e agrega os routers de services/
+  cli.py         comando `uv run informed`
   config.py      configuração lida de variáveis de ambiente
   database.py    engine e sessão do banco
   models/        tabelas do banco (SQLModel)
@@ -41,7 +42,8 @@ supabase/        scripts SQL
 tests/           todos os testes; amostras de feeds em tests/fixtures/
 web/
   templates/     páginas HTML (Jinja2)
-  static/        CSS, imagens e JavaScript pontual
+  assets/        logo e favicon, servidos em /assets
+  static/        CSS e JavaScript pontual
 ```
 
 `src` é o pacote Python: importe com `from src.controllers.article import ArticleController`.
@@ -70,7 +72,7 @@ Todo acesso ao banco passa por um controller, inclusive o dos jobs. Todo router 
 
 ## Stack
 
-- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx e feedparser.
+- **Backend:** Python 3.12, uv, FastAPI, SQLModel, psycopg 3, pydantic-settings, httpx2 e feedparser. Use `httpx2`, e não `httpx`; ao escrever o coletor, mova-o das dependências de desenvolvimento para as principais.
 - **Site:** Jinja2 e CSS puro, servidos pelo próprio FastAPI. Sem React, Node.js nem etapa de build.
 - **Infra:** Supabase, Telegram, Render e Docker Compose.
 - **Qualidade:** pytest e ruff.
@@ -112,14 +114,17 @@ Tabelas:
 
 ## Fontes RSS
 
-Testadas em 22/12/2026. Ficam em `src/jobs/sources.py`.
+Os quatro primeiros feeds foram testados em 22/12/2026; o da CNN Brasil ainda não. Ficam em `src/jobs/sources.py`, e a tabela `sources` também guarda a URL de cada um.
 
-| Jornal | URL | Cuidado |
-|---|---|---|
-| G1 | `https://g1.globo.com/rss/g1/politica/` | Resposta comprimida |
-| Estadão | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | HTML no resumo |
-| Folha | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
-| O Antagonista | `https://oantagonista.com.br/brasil/feed/` | Não use `/feed/`: mistura entretenimento e turismo |
+| Jornal | `slug` | URL | Cuidado |
+|---|---|---|---|
+| G1 | `g1` | `https://g1.globo.com/rss/g1/politica/` | Resposta comprimida |
+| Estadão | `estadao` | `https://www.estadao.com.br/arc/outboundfeeds/feeds/rss/sections/politica/` | HTML no resumo |
+| Folha | `folha_de_sao_paulo` | `https://feeds.folha.uol.com.br/poder/rss091.xml` | Não é UTF-8. Nos links, remova o prefixo `https://redir.folha.com.br/...*` |
+| O Antagonista | `o_antagonista` | `https://oantagonista.com.br/brasil/feed/` | Não use `/feed/`: mistura entretenimento e turismo |
+| CNN Brasil | `cnn_brasil` | `https://www.cnnbrasil.com.br/feed/` | Feed não testado; confira se traz só política |
+
+**Pendente (etapa 3):** `supabase/02_sources.sql` gravou URLs que diferem desta tabela. O Antagonista está com `/feed/` e o G1 sem a barra final. Corrija com um novo script, `supabase/03_*.sql`, sem editar o 02, que já foi aplicado.
 
 Regras do coletor:
 - Envie `If-None-Match` e `If-Modified-Since`. Em resposta 304, não processe nada.
@@ -145,7 +150,7 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
-- O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx registra URLs no nível INFO.
+- O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN`, registre a mensagem no log em vez de enviar. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
 - Mais de 5 notícias novas em uma rodada viram um único resumo, com link para a lista. O limite é configurável.
@@ -211,11 +216,30 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - `/noticia/:id` leva as tags Open Graph (título, resumo e imagem), para a prévia ao compartilhar. Notícia inexistente mostra uma página 404 em HTML.
 - Site e API têm a mesma origem, então não há CORS. O `CORSMiddleware` que está em `main.py` vem do plano anterior e deve ser removido na etapa 6.
 
+### Identidade visual
+
+As cores ficam em `web/static/palette.css`, importado por toda página. Use as variáveis, sem repetir os valores no CSS das páginas.
+
+| Variável | Claro | Escuro | Uso |
+|---|---|---|---|
+| `--papel` | `#fff` | `#0f1b33` | Fundo |
+| `--tinta` | `#0f1b33` | `#eef1f8` | Texto |
+| `--fio` | `#d5dbe8` | `#2b3a5e` | Divisórias |
+| `--acao` | `#1746a2` | `#8fb0ff` | Links e botões (texto do botão em `--papel`) |
+| `--azul` | `#1746a2` | igual | Azulejos e logo em fundo claro |
+| `--azul-vivo` | `#3d72e6` | igual | Logo em fundo escuro; não use em texto pequeno |
+| `--amarelo` | `#f2b705` | igual | Detalhe raro, como o sol do painel e o contorno de foco; nunca em texto sobre fundo claro |
+
+- Fonte: Jost (400, 500 e 700), com `"Century Gothic", system-ui, sans-serif` como reserva.
+- Motivo: azulejos de quartos de círculo e meias-luas, inspirados em Athos Bulcão.
+- Logo em `web/assets/`: `logo.svg` em fundo claro, `logo-dark.svg` em fundo escuro e `icon.svg` só com o símbolo. Abaixo de 64 px, use `favicon.svg`.
+
 ## Convenções
 
 - Código, nomes de tabelas e rotas da API em inglês. Textos do site, documentação e rotas do site em português.
 - Anotações de tipo em todas as funções Python.
 - Um arquivo por entidade, com o mesmo nome em cada camada: `models/article.py`, `controllers/article.py`, `schemas/article.py`, `services/article.py`.
+- `uv run informed` passa por `cli.py`, que confere a configuração antes de importar o app. Variável obrigatória nova precisa de valor falso em `tests/conftest.py`.
 - Testes não acessam a internet: use as amostras de `tests/fixtures/`. Os testes de banco usam um Postgres local (`tests/conftest.py`); eles nunca leem `DATABASE_URL`.
 - Configurações e segredos vêm do ambiente. Nunca grave tokens ou senhas no código; ao criar uma variável, inclua-a em `.env.example`.
 - Não faça commit nem push sem pedido.
