@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: SecretStr
+    site_url: str | None = None
+    collect_token: SecretStr | None = None
 
 
 @lru_cache

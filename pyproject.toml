@@ -8,13 +8,23 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.168.5",
     "psycopg[binary]>=3.3.11",
     "pydantic-settings>=2.16.4",
     "sqlmodel>=0.0.51",
+    "uvicorn[standard]>=0.58.0",
 ]
 
-[tool.uv]
-package = false
+[project.scripts]
+informed = "src.main:run"
+
+[build-system]
+requires = ["uv_build>=0.9,<1"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "src"
+module-root = ""
 
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -22,6 +32,7 @@ testpaths = ["tests"]
 
 [dependency-groups]
 dev = [
+    "httpx>=0.29.0",
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
