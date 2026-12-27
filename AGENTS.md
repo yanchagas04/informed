@@ -22,7 +22,7 @@ Marque cada etapa ao concluí-la.
 - [x] 3. Coletor RSS
 - [ ] 4. Webhook para o Telegram (ao concluir, passe `notify=True` em `run_round`, em `jobs/collector.py`)
 - [x] 5. API: schemas, services, `main.py` e rota de coleta
-- [ ] 6. Site com Jinja2: páginas em `services/page.py`, templates e CSS em `web/`
+- [x] 6. Site com Jinja2: páginas em `services/page.py`, templates e CSS em `web/`
 - [ ] 7. `Dockerfile`, `docker-compose.yaml` e revisão do `.env.example`
 
 ## Estrutura
@@ -153,7 +153,7 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 - O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN`, registre a mensagem no log em vez de enviar. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
-- Mais de 5 notícias novas em uma rodada viram um único resumo, com link para a lista. O limite é configurável.
+- Mais de 5 notícias novas em uma rodada viram um único resumo, com link para `/noticias`. O limite é configurável.
 - Falhas têm até 5 tentativas, com espera crescente. Depois, o status passa a `failed`. Em erro 429, respeite o `retry_after` da resposta.
 
 ## Coleta em produção
@@ -182,11 +182,11 @@ Variáveis de ambiente:
 |---|---|
 | `DATABASE_URL` | String de conexão do Postgres (session pooler) |
 | `TEST_DATABASE_URL` | Opcional: Postgres local dos testes |
-| `SITE_URL` | Endereço público do serviço no Render, usado nos links das mensagens. Em desenvolvimento, `http://localhost:8000` |
+| `SITE_URL` | Endereço público do serviço no Render, usado nos links das mensagens e nas tags Open Graph. Em desenvolvimento, `http://localhost:8000` |
 | `TELEGRAM_BOT_TOKEN` | Token do bot, criado no @BotFather |
 | `TELEGRAM_CHAT_ID` | Canal, como `@nome_do_canal` |
 | `COLLECT_TOKEN` | Protege a rota de coleta |
-| `TELEGRAM_URL` | Link do canal, exibido no site |
+| `TELEGRAM_URL` | Link do canal, exibido no site. Sem ele, `/notificacoes` diz que o canal ainda não foi aberto |
 
 ## API
 
@@ -202,7 +202,8 @@ As respostas `GET` de `/api` levam `Cache-Control: public, max-age=60` e `ETag`.
 
 ## Site
 
-- `/`: lista. Os filtros ficam na URL e valem só para o site, não para as notificações.
+- `/`: apresentação do projeto, com a última notícia de cada jornal. O que existe e o que está planejado aparece em `home.html`: atualize ao concluir uma etapa.
+- `/noticias`: lista. Os filtros ficam na URL e valem só para o site, não para as notificações.
 - `/noticia/:id`: título, resumo, jornal, data e botão para a matéria original. O fact check entrará aqui no futuro.
 - `/notificacoes`: convite e link para o canal do Telegram.
 
@@ -214,7 +215,12 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - Os filtros são um formulário `GET`, e a paginação é um link com `?cursor=`. As páginas funcionam sem JavaScript.
 - Mantenha o escape automático do Jinja2: não use `|safe` em textos dos feeds. Só gere links para URLs `http` ou `https`.
 - `/noticia/:id` leva as tags Open Graph (título, resumo e imagem), para a prévia ao compartilhar. Notícia inexistente mostra uma página 404 em HTML.
-- Site e API têm a mesma origem, então não há CORS. O `CORSMiddleware` que está em `main.py` vem do plano anterior e deve ser removido na etapa 6.
+- Site e API têm a mesma origem, então não há CORS.
+- Erros 400 e 404 fora de `/api` são páginas HTML (`error.html`); em `/api`, continuam em JSON. A escolha é feita em `main.py`.
+- As datas aparecem no horário de Brasília, pelos filtros Jinja2 de `services/page.py`.
+- O cabeçalho leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
+- `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. É o único JavaScript do site.
+- `message.html` é a base das páginas de um só recado (avisos e erros).
 
 ### Identidade visual
 
@@ -226,12 +232,14 @@ As cores ficam em `web/static/palette.css`, importado por toda página. Use as v
 | `--tinta` | `#0f1b33` | `#eef1f8` | Texto |
 | `--fio` | `#d5dbe8` | `#2b3a5e` | Divisórias |
 | `--acao` | `#1746a2` | `#8fb0ff` | Links e botões (texto do botão em `--papel`) |
-| `--azul` | `#1746a2` | igual | Azulejos e logo em fundo claro |
+| `--azul` | `#1746a2` | igual | Logo em fundo claro |
 | `--azul-vivo` | `#3d72e6` | igual | Logo em fundo escuro; não use em texto pequeno |
-| `--amarelo` | `#f2b705` | igual | Detalhe raro, como o sol do painel e o contorno de foco; nunca em texto sobre fundo claro |
+| `--amarelo` | `#f2b705` | igual | Ponto da logo, contorno de foco e o passo final da história em `/`; nunca em texto sobre fundo claro |
 
 - Fonte: Jost (400, 500 e 700), com `"Century Gothic", system-ui, sans-serif` como reserva.
-- Motivo: azulejos de quartos de círculo e meias-luas, inspirados em Athos Bulcão.
+- Os azulejos ficam só na logo. Não os use como decoração nas páginas.
+- Fotos das notícias aparecem limpas, à esquerda, sem recorte decorativo. Notícia sem foto não reserva espaço para ela. Na lista, o dia e a hora ficam na ponta direita de cada notícia.
+- O CSS das páginas fica em `web/static/site.css`, e o da inicial, em `home.css`. Animações respondem ao mouse ou à rolagem e são desligadas com `prefers-reduced-motion`. O contorno de foco é amarelo com borda em `--tinta`, porque o amarelo sozinho não tem contraste no fundo claro. Mantenha o nível AA das WCAG 2.1.
 - Logo em `web/assets/`: `logo.svg` em fundo claro, `logo-dark.svg` em fundo escuro e `icon.svg` só com o símbolo. Abaixo de 64 px, use `favicon.svg`.
 
 ## Convenções
