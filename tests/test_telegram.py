@@ -43,13 +43,14 @@ class FakeTelegram:
         return self.respond()
 
 
-def queue(session: Session, slug: str, *titles: str) -> None:
+def queue(session: Session, slug: str, *titles: str, summary: str = "") -> None:
     """Grava notícias novas de um jornal, com o aviso pendente, como faz a coleta."""
     source = next(s for s in SourceController(session).list_all() if s.slug == slug)
     start = datetime(2026, 12, 27, tzinfo=UTC)
     articles = [
         NewArticle(
             title=title,
+            summary=summary,
             url=f"https://example.com/{slug}/{title}",
             published_at=start + timedelta(minutes=n),
         )
@@ -70,18 +71,19 @@ def make_due(session: Session) -> None:
 
 
 def test_sends_one_escaped_message_per_article(session: Session) -> None:
-    queue(session, "g1", "Câmara & <Senado>", "Segunda")
+    queue(session, "g1", "Câmara & <Senado>", "Segunda", summary='Votação "adiada"')
     telegram = FakeTelegram()
 
     send_pending(session, telegram.client, make_settings())
     send_pending(session, telegram.client, make_settings())  # nada a repetir
 
-    assert telegram.urls == [f"https://api.telegram.org/bot{TOKEN}/sendMessage"] * 2
+    assert telegram.urls == [f"https://api.telegram.org/bot{TOKEN}/sendRichMessage"] * 2
     article_id = all_deliveries(session)[0].payload["article_ids"][0]
     assert telegram.messages[0] == {
         "chat_id": "@canal",
-        "text": "<b>G1</b>\nCâmara &amp; &lt;Senado&gt;",
-        "parse_mode": "HTML",
+        "rich_message": {
+            "html": '<h2>G1 - Câmara &amp; &lt;Senado&gt;</h2><p>Votação "adiada"</p>'
+        },
         "reply_markup": {
             "inline_keyboard": [
                 [{"text": "Ver notícia", "url": f"https://informed.test/noticia/{article_id}"}]
@@ -99,7 +101,9 @@ def test_limit_counts_the_whole_round(session: Session) -> None:
     send_pending(session, telegram.client, make_settings())
 
     [message] = telegram.messages
-    assert message["text"] == "<b>6 notícias novas</b>\nG1: 4\nEstadão: 2"
+    assert message["rich_message"] == {
+        "html": "<h2>6 notícias novas</h2><ul><li>G1: 4</li><li>Estadão: 2</li></ul>"
+    }
     [[button]] = message["reply_markup"]["inline_keyboard"]
     assert button == {"text": "Ver notícias", "url": "https://informed.test/noticias"}
 
@@ -128,7 +132,7 @@ def test_failure_repeats_only_what_failed(session: Session) -> None:
     make_due(session)
     again = FakeTelegram()
     send_pending(session, again.client, make_settings())
-    assert [m["text"] for m in again.messages] == ["<b>G1</b>\nb"]
+    assert [m["rich_message"]["html"] for m in again.messages] == ["<h2>G1 - b</h2>"]
 
 
 def test_gives_up_after_the_last_attempt(session: Session) -> None:
@@ -165,7 +169,7 @@ def test_network_error_never_exposes_the_token(
     queue(session, "g1", "a")
 
     def fail() -> httpx2.Response:
-        raise httpx2.ConnectError(f"https://api.telegram.org/bot{TOKEN}/sendMessage")
+        raise httpx2.ConnectError(f"https://api.telegram.org/bot{TOKEN}/sendRichMessage")
 
     # O WARNING do httpx2 é o que configure_logging aplica; o resto fica no nível mais falante.
     caplog.set_level(logging.DEBUG)

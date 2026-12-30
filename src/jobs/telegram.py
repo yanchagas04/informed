@@ -32,22 +32,32 @@ class TelegramError(Exception):
         self.retry_after = retry_after
 
 
+def _text(value: str) -> str:
+    """Escapa texto do feed; aspas ficam como estão, porque não vão em atributos."""
+    return escape(value, quote=False)
+
+
 def build_message(articles: list[Article], site_url: str) -> Message:
-    """Uma notícia vira manchete com botão; várias viram um resumo por jornal."""
+    """Uma notícia vira "jornal - título" e resumo; várias viram uma contagem por jornal.
+
+    O HTML é o das mensagens ricas, que tem títulos e parágrafos. Nele, quebras de
+    linha no texto não valem: cada linha precisa da sua própria tag.
+    """
     if len(articles) == 1:
         article = articles[0]
-        text = f"<b>{escape(article.source.name)}</b>\n{escape(article.title)}"
+        text = f"<h2>{_text(article.source.name)} - {_text(article.title)}</h2>"
+        if article.summary:
+            text += f"<p>{_text(article.summary)}</p>"
         label, path = "Ver notícia", f"/noticia/{article.id}"
     else:
         counts = Counter(article.source.name for article in articles)
-        lines = [f"{escape(name)}: {count}" for name, count in counts.most_common()]
-        text = "\n".join([f"<b>{len(articles)} notícias novas</b>", *lines])
+        items = "".join(f"<li>{_text(name)}: {n}</li>" for name, n in counts.most_common())
+        text = f"<h2>{len(articles)} notícias novas</h2><ul>{items}</ul>"
         label, path = "Ver notícias", "/noticias"
 
     button = {"text": label, "url": site_url.rstrip("/") + path}
     return {
-        "text": text,
-        "parse_mode": "HTML",
+        "rich_message": {"html": text},
         "reply_markup": {"inline_keyboard": [[button]]},
     }
 
@@ -66,7 +76,7 @@ def missing_setting(settings: Settings) -> str | None:
 
 
 def send_message(client: httpx2.Client, token: str, chat_id: str, message: Message) -> None:
-    url = f"https://api.telegram.org/bot{token}/sendMessage"
+    url = f"https://api.telegram.org/bot{token}/sendRichMessage"
     try:
         response = client.post(url, json={"chat_id": chat_id, **message})
     except (httpx2.HTTPError, httpx2.InvalidURL) as error:
