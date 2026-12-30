@@ -20,7 +20,7 @@ Marque cada etapa ao concluí-la.
 - [x] 1. Base: `pyproject.toml`, `config.py`, `database.py`
 - [x] 2. Models e controllers com SQLModel
 - [x] 3. Coletor RSS
-- [ ] 4. Webhook para o Telegram (ao concluir, passe `notify=True` em `run_round`, em `jobs/collector.py`)
+- [x] 4. Webhook para o Telegram: `jobs/telegram.py`
 - [x] 5. API: schemas, services, `main.py` e rota de coleta
 - [x] 6. Site com Jinja2: páginas em `services/page.py`, templates e CSS em `web/`
 - [ ] 7. `Dockerfile`, `docker-compose.yaml` e revisão do `.env.example`
@@ -151,10 +151,11 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
 - O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
-- Sem `TELEGRAM_BOT_TOKEN`, registre a mensagem no log em vez de enviar. Para testes manuais, use um canal separado do oficial.
+- Sem `TELEGRAM_BOT_TOKEN` ou `TELEGRAM_CHAT_ID`, ou com `SITE_URL` em `localhost`, registre a mensagem no log em vez de enviar, e marque a entrega como enviada. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
-- Mais de 5 notícias novas em uma rodada viram um único resumo, com link para `/noticias`. O limite é configurável.
-- Falhas têm até 5 tentativas, com espera crescente. Depois, o status passa a `failed`. Em erro 429, respeite o `retry_after` da resposta.
+- Mais de 5 notícias novas em uma rodada viram um único resumo, com link para `/noticias`. O limite é `NOTIFICATION_LIMIT`.
+- Cada entrega vira uma só mensagem: antes do envio, `regroup_new` separa ou junta as entregas que a coleta criou por jornal.
+- Falhas têm até 5 tentativas, com espera crescente. Depois, o status passa a `failed`. Em erro 429, respeite o `retry_after` da resposta e deixe as outras entregas para a próxima rodada.
 
 ## Coleta em produção
 
@@ -185,6 +186,7 @@ Variáveis de ambiente:
 | `SITE_URL` | Endereço público do serviço no Render, usado nos links das mensagens e nas tags Open Graph. Em desenvolvimento, `http://localhost:8000` |
 | `TELEGRAM_BOT_TOKEN` | Token do bot, criado no @BotFather |
 | `TELEGRAM_CHAT_ID` | Canal, como `@nome_do_canal` |
+| `NOTIFICATION_LIMIT` | Opcional: máximo de notícias avisadas uma a uma em cada rodada; o padrão é 5 |
 | `COLLECT_TOKEN` | Protege a rota de coleta |
 | `TELEGRAM_URL` | Link do canal, exibido no site. Sem ele, `/notificacoes` diz que o canal ainda não foi aberto |
 
