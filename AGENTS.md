@@ -149,7 +149,7 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
-- A mensagem tem `jornal - título` em `<h2>` e o resumo em `<p>` (omitido se vazio). Nas mensagens ricas, `\n` não quebra linha: use tags.
+- A mensagem tem a foto em `<img>` no topo (só se houver e for `http` ou `https`), `jornal - título` em `<h2>` e o resumo em `<p>` (omitido se vazio). O resumo de várias notícias não leva foto. Se o Telegram recusar com erro 400 uma mensagem com foto, ela é reenviada sem a foto na mesma tentativa. Nas mensagens ricas, `\n` não quebra linha: use tags.
 - O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN` ou `TELEGRAM_CHAT_ID`, ou com `SITE_URL` em `localhost`, registre a mensagem no log em vez de enviar, e marque a entrega como enviada. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.

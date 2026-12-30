@@ -43,7 +43,9 @@ class FakeTelegram:
         return self.respond()
 
 
-def queue(session: Session, slug: str, *titles: str, summary: str = "") -> None:
+def queue(
+    session: Session, slug: str, *titles: str, summary: str = "", image_url: str | None = None
+) -> None:
     """Grava notícias novas de um jornal, com o aviso pendente, como faz a coleta."""
     source = next(s for s in SourceController(session).list_all() if s.slug == slug)
     start = datetime(2026, 12, 27, tzinfo=UTC)
@@ -51,6 +53,7 @@ def queue(session: Session, slug: str, *titles: str, summary: str = "") -> None:
         NewArticle(
             title=title,
             summary=summary,
+            image_url=image_url,
             url=f"https://example.com/{slug}/{title}",
             published_at=start + timedelta(minutes=n),
         )
@@ -91,6 +94,40 @@ def test_sends_one_escaped_message_per_article(session: Session) -> None:
         },
     }
     assert {d.status for d in all_deliveries(session)} == {DeliveryStatus.SENT}
+
+
+def test_image_goes_on_top(session: Session) -> None:
+    queue(session, "g1", "a", image_url="https://example.com/foto.jpg?w=1&h=2")
+    telegram = FakeTelegram()
+
+    send_pending(session, telegram.client, make_settings())
+
+    [message] = telegram.messages
+    assert message["rich_message"]["html"] == (
+        '<img src="https://example.com/foto.jpg?w=1&amp;h=2"/><h2>G1 - a</h2>'
+    )
+
+
+def test_ignores_image_that_is_not_http(session: Session) -> None:
+    queue(session, "g1", "a", image_url="data:image/png;base64,AAAA")
+    telegram = FakeTelegram()
+
+    send_pending(session, telegram.client, make_settings())
+
+    assert telegram.messages[0]["rich_message"]["html"] == "<h2>G1 - a</h2>"
+
+
+def test_refused_image_is_sent_without_it(session: Session) -> None:
+    queue(session, "g1", "a", image_url="https://example.com/sumiu.jpg")
+    refusal = {"ok": False, "description": "Bad Request: failed to get HTTP URL content"}
+    answers = [httpx2.Response(400, json=refusal), httpx2.Response(200, json=OK)]
+    telegram = FakeTelegram(lambda: answers.pop(0))
+
+    send_pending(session, telegram.client, make_settings())
+
+    assert telegram.messages[1]["rich_message"]["html"] == "<h2>G1 - a</h2>"
+    [delivery] = all_deliveries(session)
+    assert (delivery.status, delivery.attempts) == (DeliveryStatus.SENT, 1)
 
 
 def test_limit_counts_the_whole_round(session: Session) -> None:
