@@ -27,9 +27,12 @@ Message = dict[str, object]
 class TelegramError(Exception):
     """Recusa do Telegram ou falha de rede, já sem o token."""
 
-    def __init__(self, description: str, retry_after: int | None = None) -> None:
+    def __init__(
+        self, description: str, retry_after: int | None = None, status: int | None = None
+    ) -> None:
         super().__init__(description)
         self.retry_after = retry_after
+        self.status = status
 
 
 def _text(value: str) -> str:
@@ -37,15 +40,23 @@ def _text(value: str) -> str:
     return escape(value, quote=False)
 
 
-def build_message(articles: list[Article], site_url: str) -> Message:
-    """Uma notícia vira "jornal - título" e resumo; várias viram uma contagem por jornal.
+def _image(url: str | None) -> str:
+    """Bloco da foto; vazio sem foto ou se o endereço não for http ou https."""
+    if not url or not url.lower().startswith(("http://", "https://")):
+        return ""
+    return f'<img src="{escape(url)}"/>'
+
+
+def build_message(articles: list[Article], site_url: str, with_image: bool = True) -> Message:
+    """Uma notícia vira foto, "jornal - título" e resumo; várias, uma contagem por jornal.
 
     O HTML é o das mensagens ricas, que tem títulos e parágrafos. Nele, quebras de
     linha no texto não valem: cada linha precisa da sua própria tag.
     """
     if len(articles) == 1:
         article = articles[0]
-        text = f"<h2>{_text(article.source.name)} - {_text(article.title)}</h2>"
+        text = _image(article.image_url) if with_image else ""
+        text += f"<h2>{_text(article.source.name)} - {_text(article.title)}</h2>"
         if article.summary:
             text += f"<p>{_text(article.summary)}</p>"
         label, path = "Ver notícia", f"/noticia/{article.id}"
@@ -94,7 +105,26 @@ def send_message(client: httpx2.Client, token: str, chat_id: str, message: Messa
 
     description = body.get("description", "resposta inesperada")
     retry_after = (body.get("parameters") or {}).get("retry_after")
-    raise TelegramError(f"{response.status_code}: {description}"[:500], retry_after)
+    status = response.status_code
+    raise TelegramError(f"{status}: {description}"[:500], retry_after, status)
+
+
+def _send_articles(
+    client: httpx2.Client, token: str, chat_id: str, articles: list[Article], site_url: str
+) -> None:
+    """Envia a mensagem; se o Telegram a recusar e ela tiver foto, tenta de novo sem a foto.
+
+    O Telegram baixa a foto do site do jornal e recusa a mensagem inteira se não conseguir.
+    """
+    message = build_message(articles, site_url)
+    try:
+        send_message(client, token, chat_id, message)
+    except TelegramError as error:
+        plain = build_message(articles, site_url, with_image=False)
+        if error.status != 400 or plain == message:
+            raise
+        logger.warning("mensagem com foto recusada (%s): enviando sem a foto", error)
+        send_message(client, token, chat_id, plain)
 
 
 def _record_failure(
@@ -127,19 +157,20 @@ def send_pending(session: Session, client: httpx2.Client, settings: Settings) ->
             deliveries.mark_failed(delivery, "As notícias não existem mais")
             continue
 
-        message = build_message(articles, settings.site_url or "")
+        site_url = settings.site_url or ""
         if missing:
             # Conta como enviada: guardada, sairia atrasada quando o envio fosse configurado.
-            logger.info("mensagem não enviada: %s", message)
+            logger.info("mensagem não enviada: %s", build_message(articles, site_url))
             deliveries.mark_sent(delivery)
             continue
 
         try:
-            send_message(
+            _send_articles(
                 client,
                 settings.telegram_bot_token.get_secret_value(),
                 settings.telegram_chat_id,
-                message,
+                articles,
+                site_url,
             )
         except TelegramError as error:
             _record_failure(deliveries, delivery, error)
