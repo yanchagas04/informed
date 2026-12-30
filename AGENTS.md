@@ -135,13 +135,12 @@ Regras do coletor:
 
 ## Webhook e Telegram
 
-O bot não é um processo separado: é um token usado pela API. O envio é um POST para `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendMessage`:
+O bot não é um processo separado: é um token usado pela API. O envio é um POST para `https://api.telegram.org/bot<TELEGRAM_BOT_TOKEN>/sendRichMessage`:
 
 ```json
 {
   "chat_id": "@nome_do_canal",
-  "text": "<b>G1</b>\nManchete da notícia",
-  "parse_mode": "HTML",
+  "rich_message": {"html": "<h2>G1 - Manchete</h2><p>Resumo da notícia.</p>"},
   "reply_markup": {
     "inline_keyboard": [[{"text": "Ver notícia", "url": "https://SITE_URL/noticia/123"}]]
   }
@@ -150,6 +149,7 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
+- A mensagem tem `jornal - título` em `<h2>` e o resumo em `<p>` (omitido se vazio). Nas mensagens ricas, `\n` não quebra linha: use tags.
 - O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN` ou `TELEGRAM_CHAT_ID`, ou com `SITE_URL` em `localhost`, registre a mensagem no log em vez de enviar, e marque a entrega como enviada. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
