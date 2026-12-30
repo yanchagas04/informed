@@ -2,7 +2,7 @@
 
 Notícias de política dos principais jornais brasileiros em um só lugar, com aviso no celular.
 
-> **Em construção.** O banco, a API, a coleta e o site estão prontos; as notificações ainda não. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
+> **Em construção.** O banco, a API, a coleta, o site e as notificações estão prontos; falta a publicação. O andamento está em [AGENTS.md](AGENTS.md#estado-atual).
 
 ## Como funciona
 
@@ -59,7 +59,7 @@ cp .env.example .env
 docker compose up --build        # site e API em http://localhost:8000
 ```
 
-Para receber as notificações, crie um bot com o [@BotFather](https://t.me/BotFather), adicione-o como administrador de um canal seu e preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` no `.env`. Sem o token, as mensagens aparecem apenas no log.
+Para receber as notificações, crie um bot com o [@BotFather](https://t.me/BotFather), adicione-o como administrador de um canal seu e preencha `TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID` no `.env`. Sem o token, ou com `SITE_URL` em `localhost`, as mensagens aparecem apenas no log.
 
 ## Próximos passos
 

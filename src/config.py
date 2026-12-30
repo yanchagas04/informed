@@ -1,7 +1,7 @@
 import logging
 from functools import lru_cache
 
-from pydantic import SecretStr
+from pydantic import PositiveInt, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     site_url: str | None = None
     collect_token: SecretStr | None = None
     telegram_url: str | None = None
+    telegram_bot_token: SecretStr | None = None
+    telegram_chat_id: str | None = None
+    # Acima disso, as notícias novas de uma rodada viram uma mensagem só.
+    notification_limit: PositiveInt = 5
 
 
 @lru_cache

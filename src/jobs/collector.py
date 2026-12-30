@@ -1,4 +1,4 @@
-"""Uma rodada de coleta: lê os feeds e grava as notícias novas.
+"""Uma rodada: lê os feeds, grava as notícias novas e envia os avisos.
 
 No terminal: `uv run python -m src.jobs.collector`.
 """
@@ -8,11 +8,12 @@ import logging
 import httpx2
 from sqlmodel import Session
 
-from src.config import configure_logging
+from src.config import configure_logging, get_settings
 from src.controllers import ArticleController, SourceController
 from src.database import get_engine
 from src.jobs.feed import parse_feed
 from src.jobs.sources import SECTIONS
+from src.jobs.telegram import send_pending
 from src.models import Source
 
 logger = logging.getLogger(__name__)
@@ -71,16 +72,13 @@ def collect(session: Session, client: httpx2.Client, notify: bool = False) -> No
 
 
 def run_round() -> None:
-    """Uma rodada com o banco e a rede de verdade.
-
-    `notify` fica desligado até a etapa 4: sem quem as envie, as entregas se
-    acumulariam e o canal receberia notícias antigas de uma vez.
-    """
+    """Uma rodada com o banco e a rede de verdade."""
     with (
         Session(get_engine()) as session,
         httpx2.Client(headers=HEADERS, timeout=TIMEOUT_SECONDS, follow_redirects=True) as client,
     ):
-        collect(session, client)
+        collect(session, client, notify=True)
+        send_pending(session, client, get_settings())
 
 
 if __name__ == "__main__":
