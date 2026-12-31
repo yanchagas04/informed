@@ -48,6 +48,9 @@ uv sync
 docker compose up -d --wait db-test   # Postgres descartável dos testes
 uv run pytest
 
+uv run python main.py                   # site com notícias reais em um banco local; só envia ao canal de teste
+uv run python main.py testes            # sobe o banco e roda pytest e ruff
+
 cp .env.example .env                    # e preencha
 uv run informed                         # site em http://localhost:8000, API em /docs
 ```

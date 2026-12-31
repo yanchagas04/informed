@@ -22,7 +22,7 @@ def source_id(session: Session, slug: str) -> int:
     return session.exec(select(Source).where(Source.slug == slug)).one().id
 
 
-def test_save_new_ignores_known_urls_and_queues_one_delivery(session: Session) -> None:
+def test_save_new_ignores_known_urls_and_queues_deliveries(session: Session) -> None:
     articles = ArticleController(session)
     g1 = source_id(session, "g1")
 
@@ -31,8 +31,8 @@ def test_save_new_ignores_known_urls_and_queues_one_delivery(session: Session) -
 
     deliveries = DeliveryController(session).list_due()
     assert len(first) == 2 and second == []
-    assert len(deliveries) == 1
-    assert deliveries[0].payload["article_ids"] == sorted(a.id for a in first)
+    assert len(deliveries) == 2
+    assert [d.payload["article_ids"] for d in deliveries] == [[a.id] for a in first]
 
 
 def test_save_new_without_notify_creates_no_delivery(session: Session) -> None:

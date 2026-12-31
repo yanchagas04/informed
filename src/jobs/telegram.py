@@ -1,10 +1,9 @@
-"""Envia ao canal do Telegram as entregas pendentes, uma mensagem por entrega.
+"""Envia ao canal do Telegram as entregas pendentes, uma mensagem por notícia.
 
 O token faz parte da URL: nenhum log ou erro daqui pode conter a URL da requisição.
 """
 
 import logging
-from collections import Counter
 from datetime import UTC, datetime, timedelta
 from html import escape
 from urllib.parse import urlsplit
@@ -47,41 +46,47 @@ def _image(url: str | None) -> str:
     return f'<img src="{escape(url)}"/>'
 
 
-def build_message(articles: list[Article], site_url: str, with_image: bool = True) -> Message:
-    """Uma notícia vira foto, "jornal - título" e resumo; várias, uma contagem por jornal.
+def build_message(article: Article, site_url: str, with_image: bool = True) -> Message:
+    """Foto, "jornal - título", resumo e o botão para a notícia.
 
     O HTML é o das mensagens ricas, que tem títulos e parágrafos. Nele, quebras de
     linha no texto não valem: cada linha precisa da sua própria tag.
     """
-    if len(articles) == 1:
-        article = articles[0]
-        text = _image(article.image_url) if with_image else ""
-        text += f"<h2>{_text(article.source.name)} - {_text(article.title)}</h2>"
-        if article.summary:
-            text += f"<p>{_text(article.summary)}</p>"
-        label, path = "Ver notícia", f"/noticia/{article.id}"
-    else:
-        counts = Counter(article.source.name for article in articles)
-        items = "".join(f"<li>{_text(name)}: {n}</li>" for name, n in counts.most_common())
-        text = f"<h2>{len(articles)} notícias novas</h2><ul>{items}</ul>"
-        label, path = "Ver notícias", "/noticias"
+    text = _image(article.image_url) if with_image else ""
+    text += f"<h2>{_text(article.source.name)} - {_text(article.title)}</h2>"
+    if article.summary:
+        text += f"<p>{_text(article.summary)}</p>"
 
-    button = {"text": label, "url": site_url.rstrip("/") + path}
+    url = f"{site_url.rstrip('/')}/noticia/{article.id}"
     return {
         "rich_message": {"html": text},
-        "reply_markup": {"inline_keyboard": [[button]]},
+        "reply_markup": {"inline_keyboard": [[{"text": "Ver notícia", "url": url}]]},
     }
+
+
+def target_chat(settings: Settings) -> str | None:
+    """O canal que recebe os envios: em teste, nunca o oficial."""
+    return settings.telegram_test_chat_id if settings.test_mode else settings.telegram_chat_id
+
+
+def _is_public(site_url: str | None) -> bool:
+    """Se o endereço abre no celular de quem recebe."""
+    return urlsplit(site_url or "").hostname not in {None, "localhost", "127.0.0.1", "0.0.0.0"}
 
 
 def missing_setting(settings: Settings) -> str | None:
     """O que impede o envio de verdade; None se está tudo configurado."""
     if not settings.telegram_bot_token or not settings.telegram_bot_token.get_secret_value():
         return "TELEGRAM_BOT_TOKEN vazio"
+    if settings.test_mode:
+        if not settings.telegram_test_chat_id:
+            return "TELEGRAM_TEST_CHAT_ID vazio"
+        if settings.telegram_test_chat_id == settings.telegram_chat_id:
+            return "TELEGRAM_TEST_CHAT_ID é o canal oficial"
+        return None  # sem endereço público, os botões são ajustados no envio
     if not settings.telegram_chat_id:
         return "TELEGRAM_CHAT_ID vazio"
-    # O link do botão precisa abrir no celular de quem recebe.
-    host = urlsplit(settings.site_url or "").hostname
-    if host in {None, "localhost", "127.0.0.1", "0.0.0.0"}:
+    if not _is_public(settings.site_url):
         return "SITE_URL não é um endereço público"
     return None
 
@@ -109,18 +114,29 @@ def send_message(client: httpx2.Client, token: str, chat_id: str, message: Messa
     raise TelegramError(f"{status}: {description}"[:500], retry_after, status)
 
 
-def _send_articles(
-    client: httpx2.Client, token: str, chat_id: str, articles: list[Article], site_url: str
-) -> None:
+def _fit_button(message: Message, article: Article, site_url: str) -> Message:
+    """Em teste local, o botão abre a matéria original: o Telegram recusa localhost."""
+    if not _is_public(site_url):
+        message["reply_markup"] = {
+            "inline_keyboard": [[{"text": "Ver notícia", "url": article.url}]]
+        }
+    return message
+
+
+def send_article(client: httpx2.Client, settings: Settings, article: Article) -> None:
     """Envia a mensagem; se o Telegram a recusar e ela tiver foto, tenta de novo sem a foto.
 
     O Telegram baixa a foto do site do jornal e recusa a mensagem inteira se não conseguir.
     """
-    message = build_message(articles, site_url)
+    token = settings.telegram_bot_token.get_secret_value()
+    chat_id = target_chat(settings)
+    site_url = settings.site_url or ""
+    message = _fit_button(build_message(article, site_url), article, site_url)
     try:
         send_message(client, token, chat_id, message)
     except TelegramError as error:
-        plain = build_message(articles, site_url, with_image=False)
+        plain = build_message(article, site_url, with_image=False)
+        plain = _fit_button(plain, article, site_url)
         if error.status != 400 or plain == message:
             raise
         logger.warning("mensagem com foto recusada (%s): enviando sem a foto", error)
@@ -144,8 +160,6 @@ def _record_failure(
 def send_pending(session: Session, client: httpx2.Client, settings: Settings) -> None:
     """Envia as entregas novas e as que falharam antes e já podem ser repetidas."""
     deliveries = DeliveryController(session)
-    deliveries.regroup_new(settings.notification_limit)
-
     due = deliveries.list_due()
     missing = missing_setting(settings)
     if due and missing:
@@ -157,21 +171,17 @@ def send_pending(session: Session, client: httpx2.Client, settings: Settings) ->
             deliveries.mark_failed(delivery, "As notícias não existem mais")
             continue
 
-        site_url = settings.site_url or ""
         if missing:
             # Conta como enviada: guardada, sairia atrasada quando o envio fosse configurado.
-            logger.info("mensagem não enviada: %s", build_message(articles, site_url))
+            for article in articles:
+                message = build_message(article, settings.site_url or "")
+                logger.info("mensagem não enviada: %s", message)
             deliveries.mark_sent(delivery)
             continue
 
         try:
-            _send_articles(
-                client,
-                settings.telegram_bot_token.get_secret_value(),
-                settings.telegram_chat_id,
-                articles,
-                site_url,
-            )
+            for article in articles:
+                send_article(client, settings, article)
         except TelegramError as error:
             _record_failure(deliveries, delivery, error)
             if error.retry_after:

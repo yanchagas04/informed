@@ -1,0 +1,14 @@
+{% extends "message.html" %}
+
+{% block title %}Envio de teste | InFormed{% endblock %}
+
+{% block message %}
+{% if error %}
+<h1>Não foi enviado</h1>
+<p>{{ error }}</p>
+{% else %}
+<h1>Enviado</h1>
+<p>A mensagem foi para o canal de teste {{ chat }}.</p>
+{% endif %}
+<a class="botao" href="{{ back }}">Voltar</a>
+{% endblock %}

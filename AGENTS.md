@@ -84,6 +84,8 @@ Cada comando passa a funcionar quando a etapa correspondente estiver pronta.
 ```bash
 uv sync                                  # instala as dependências
 uv run informed                          # API e site em desenvolvimento
+uv run python main.py                    # o mesmo, com banco local e uma coleta; só envia ao canal de teste, com TEST_MODE=true
+uv run python main.py testes             # sobe o banco de teste e roda pytest e ruff
 uv run python -m src.jobs.collector      # uma rodada de coleta e envio
 docker compose up -d --wait db-test      # Postgres dos testes
 uv run pytest                            # testes
@@ -149,17 +151,17 @@ O bot não é um processo separado: é um token usado pela API. O envio é um PO
 
 - Todos recebem as mesmas notícias em um canal público, no qual o bot é administrador. O bot só envia: não use polling nem `setWebhook`.
 - Escape `<`, `>` e `&` nos textos vindos dos feeds.
-- A mensagem tem a foto em `<img>` no topo (só se houver e for `http` ou `https`), `jornal - título` em `<h2>` e o resumo em `<p>` (omitido se vazio). O resumo de várias notícias não leva foto. Se o Telegram recusar com erro 400 uma mensagem com foto, ela é reenviada sem a foto na mesma tentativa. Nas mensagens ricas, `\n` não quebra linha: use tags.
+- A mensagem tem a foto em `<img>` no topo (só se houver e for `http` ou `https`), `jornal - título` em `<h2>` e o resumo em `<p>` (omitido se vazio). Se o Telegram recusar com erro 400 uma mensagem com foto, ela é reenviada sem a foto na mesma tentativa. Nas mensagens ricas, `\n` não quebra linha: use tags.
+- **Modo de teste** (`TEST_MODE=true`): todo envio vai para `TELEGRAM_TEST_CHAT_ID`, nunca para o canal oficial, inclusive com `SITE_URL` em `localhost` (o botão abre a matéria original). O site mostra um painel flutuante (`services/test_panel.py`) que envia uma notícia ou um texto livre. O painel não tem senha: não ligue o modo em produção. `test_panel.js` envia sem trocar de página e mostra o andamento em um aviso acima do painel; sem JavaScript, o resultado abre em uma página.
 - O token faz parte da URL. Não registre essa URL em logs nem em mensagens de erro; o httpx2 registra URLs no nível INFO.
 - Sem `TELEGRAM_BOT_TOKEN` ou `TELEGRAM_CHAT_ID`, ou com `SITE_URL` em `localhost`, registre a mensagem no log em vez de enviar, e marque a entrega como enviada. Para testes manuais, use um canal separado do oficial.
 - A primeira coleta de uma fonte não gera notificações.
-- Mais de 5 notícias novas em uma rodada viram um único resumo, com link para `/noticias`. O limite é `NOTIFICATION_LIMIT`.
-- Cada entrega vira uma só mensagem: antes do envio, `regroup_new` separa ou junta as entregas que a coleta criou por jornal.
+- Cada notícia nova tem a sua entrega e a sua mensagem: não há resumo nem limite por rodada. Se o Telegram responder 429, o resto sai nas rodadas seguintes.
 - Falhas têm até 5 tentativas, com espera crescente. Depois, o status passa a `failed`. Em erro 429, respeite o `retry_after` da resposta e deixe as outras entregas para a próxima rodada.
 
 ## Coleta em produção
 
-Um serviço externo de cron chama `POST /api/jobs/collect` a cada 5 minutos. A chamada dispara a coleta e evita que o Render gratuito durma após 15 minutos sem tráfego.
+Um serviço externo de cron chama `POST /api/jobs/collect` a cada 2 minutos. A chamada dispara a coleta e evita que o Render gratuito durma após 15 minutos sem tráfego.
 
 - A rota exige `Authorization: Bearer <COLLECT_TOKEN>` e compara o token em tempo constante.
 - Ela responde 202 e faz a coleta em segundo plano, para não estourar o tempo limite do cron.
@@ -186,7 +188,8 @@ Variáveis de ambiente:
 | `SITE_URL` | Endereço público do serviço no Render, usado nos links das mensagens e nas tags Open Graph. Em desenvolvimento, `http://localhost:8000` |
 | `TELEGRAM_BOT_TOKEN` | Token do bot, criado no @BotFather |
 | `TELEGRAM_CHAT_ID` | Canal, como `@nome_do_canal` |
-| `NOTIFICATION_LIMIT` | Opcional: máximo de notícias avisadas uma a uma em cada rodada; o padrão é 5 |
+| `TEST_MODE` | Opcional: `true` manda todo envio ao canal de teste e mostra o painel no site; o padrão é `false` |
+| `TELEGRAM_TEST_CHAT_ID` | Canal de teste, usado com `TEST_MODE` |
 | `COLLECT_TOKEN` | Protege a rota de coleta |
 | `TELEGRAM_URL` | Link do canal, exibido no site. Sem ele, `/notificacoes` diz que o canal ainda não foi aberto |
 
@@ -206,7 +209,7 @@ As respostas `GET` de `/api` levam `Cache-Control: public, max-age=60` e `ETag`.
 
 - `/`: apresentação do projeto, com a última notícia de cada jornal. O que existe e o que está planejado aparece em `home.html`: atualize ao concluir uma etapa.
 - `/noticias`: lista, 20 por página, com filtro por jornal, palavra-chave e período. Os filtros ficam na URL e valem só para o site, não para as notificações.
-- `/noticia/:id`: título, resumo, jornal, data e botão para a matéria original. O fact check entrará aqui no futuro.
+- `/noticia/:id`: título, resumo, jornal, data e botão para a matéria original e, ao lado, botões quadrados do WhatsApp e de compartilhar em outros apps (menu do aparelho; some nos navegadores sem ele). Acima do título, "Voltar". O texto compartilhado leva o título, o link e, com `TELEGRAM_URL`, o convite para o canal. O fact check entrará aqui no futuro.
 - `/notificacoes`: convite e link para o canal do Telegram.
 
 O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da API:
@@ -223,7 +226,7 @@ O site é HTML gerado no servidor com Jinja2, no mesmo processo e endereço da A
 - Erros 400 e 404 fora de `/api` são páginas HTML (`error.html`); em `/api`, continuam em JSON. A escolha é feita em `main.py`.
 - As datas aparecem no horário de Brasília, pelos filtros Jinja2 de `services/page.py`.
 - O rodapé leva o crédito de quem criou o projeto e o aviso de que ele está em desenvolvimento.
-- O JavaScript do site é pontual. `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. `list.js` abre a prévia da notícia enquanto o dedo está sobre ela em `/noticias`.
+- O JavaScript do site é pontual. `home.js` só marca o passo da história que está na tela (`data-passo`); as mudanças visuais ficam em `home.css`. `list.js` abre a prévia da notícia enquanto o dedo está sobre ela em `/noticias`. `share.js` abre o menu de compartilhar em `/noticia/:id` e faz o "Voltar" usar o histórico quando a pessoa veio do próprio site.
 - Os filtros ocupam uma linha em telas largas e duas nas demais, nunca mais que isso.
 - No celular (até 44rem), o menu do cabeçalho abre por um botão (`popover`, sem JavaScript) e a lista não mostra fotos; a foto aparece na prévia.
 - `message.html` é a base das páginas de um só recado (avisos e erros).
@@ -240,12 +243,11 @@ As cores ficam em `web/static/palette.css`, importado por toda página. Use as v
 | `--acao` | `#1746a2` | `#8fb0ff` | Links e botões (texto do botão em `--papel`) |
 | `--azul` | `#1746a2` | igual | Logo em fundo claro |
 | `--azul-vivo` | `#3d72e6` | igual | Logo em fundo escuro; não use em texto pequeno |
-| `--amarelo` | `#f2b705` | igual | Ponto da logo, contorno de foco e o passo final da história em `/`; nunca em texto sobre fundo claro |
 
 - Fonte: Jost (400, 500 e 700), com `"Century Gothic", system-ui, sans-serif` como reserva.
 - Os azulejos ficam só na logo. Não os use como decoração nas páginas.
 - Fotos das notícias aparecem limpas, à esquerda, sem recorte decorativo. Notícia sem foto não reserva espaço para ela. No celular, a lista não mostra fotos. Na lista, o dia e a hora ficam na ponta direita de cada notícia.
-- O CSS das páginas fica em `web/static/site.css`, e o da inicial, em `home.css`. Animações respondem ao mouse ou à rolagem e são desligadas com `prefers-reduced-motion`. O contorno de foco é amarelo com borda em `--tinta`, porque o amarelo sozinho não tem contraste no fundo claro. Mantenha o nível AA das WCAG 2.1.
+- O CSS das páginas fica em `web/static/site.css`, e o da inicial, em `home.css`. Animações respondem ao mouse ou à rolagem e são desligadas com `prefers-reduced-motion`. O contorno de foco é uma linha de 2px em `--acao`. O amarelo (`#f2b705`) existe só no ponto da logo: não o use na interface. Mantenha o nível AA das WCAG 2.1.
 - Logo em `web/assets/`: `logo.svg` em fundo claro, `logo-dark.svg` em fundo escuro e `icon.svg` só com o símbolo. Abaixo de 64 px, use `favicon.svg`.
 
 ## Convenções

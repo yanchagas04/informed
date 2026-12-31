@@ -1,0 +1,21 @@
+{# Só no modo de teste (TEST_MODE). Abre por popover, sem JavaScript. #}
+<button class="botao teste-botao" type="button" popovertarget="painel-teste">Teste</button>
+<div class="teste-painel" id="painel-teste" popover>
+  <h2>Enviar ao canal de teste</h2>
+  <form method="post" action="/teste/enviar">
+    <input type="hidden" name="back" value="{{ request.url.path if request.url.path != "/teste/enviar" else "/" }}">
+    {% if article is defined %}<input type="hidden" name="article_id" value="{{ article.id }}">{% endif %}
+    <button class="botao" name="kind" value="noticia">{{ "Enviar esta notícia" if article is defined else "Enviar a última notícia" }}</button>
+    <label for="teste-texto">Mensagem livre</label>
+    <textarea id="teste-texto" name="text" rows="3" maxlength="1000"></textarea>
+    <button class="botao" name="kind" value="texto">Enviar texto</button>
+  </form>
+</div>
+{# Aviso do envio (test_panel.js), que sobe acima do painel e se enche até a resposta chegar. #}
+<div class="teste-aviso" popover="manual" aria-hidden="true">
+  <span class="teste-aviso-cheio"></span>
+  <svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10"/><path class="certo" d="m7 12.5 3.5 3.5L17 9"/><path class="erro" d="m8 8 8 8m0-8-8 8"/></svg>
+  <p></p>
+</div>
+<p class="oculto" id="teste-status" role="status"></p>
+<script src="{{ static_url('test_panel.js') }}" defer></script>

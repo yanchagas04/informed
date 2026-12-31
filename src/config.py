@@ -1,7 +1,7 @@
 import logging
 from functools import lru_cache
 
-from pydantic import PositiveInt, SecretStr
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,8 +14,9 @@ class Settings(BaseSettings):
     telegram_url: str | None = None
     telegram_bot_token: SecretStr | None = None
     telegram_chat_id: str | None = None
-    # Acima disso, as notícias novas de uma rodada viram uma mensagem só.
-    notification_limit: PositiveInt = 5
+    # Em teste, todo envio vai para o canal de teste, e o site mostra o painel de envio.
+    test_mode: bool = False
+    telegram_test_chat_id: str | None = None
 
 
 @lru_cache

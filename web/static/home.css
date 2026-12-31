@@ -45,7 +45,8 @@ h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.
 }
 .historia[data-passo="1"] { --fundo: var(--azul); --letra: #fff; }
 .historia[data-passo="2"] { --fundo: color-mix(in srgb, var(--azul) 45%, #000); --letra: #fff; }
-.historia[data-passo="3"] { --fundo: var(--amarelo); --letra: #0f1b33; }
+.historia[data-passo="3"] { --fundo: var(--azul); --letra: #fff; }
+.historia :focus-visible { outline-color: currentColor; }
 /* As tiras são papel nos dois temas: o fundo do palco muda atrás delas. */
 .palco { --papel: #fff; --tinta: #0f1b33; --acao: var(--azul); --fio: #d5dbe8; order: 1; position: relative; height: 33rem; margin-block: 4rem; }
 .passos { padding-block: 4rem; }
@@ -78,7 +79,7 @@ h2 { font-size: clamp(1.75rem, 3.4vw, 2.5rem); font-weight: 700; line-height: 1.
 /* Passo 2: só o jornal escolhido continua */
 .filtro {
   position: absolute; inset: 1.5rem 0 auto; z-index: 2; padding: .7rem 1.1rem; background: var(--papel); color: var(--tinta);
-  border-left: .5rem solid var(--amarelo); opacity: 0; transform: translateY(-2rem); transition: transform .6s cubic-bezier(.3, .9, .25, 1), opacity .4s;
+  border-left: .5rem solid var(--acao); opacity: 0; transform: translateY(-2rem); transition: transform .6s cubic-bezier(.3, .9, .25, 1), opacity .4s;
 }
 [data-passo="2"] .filtro { opacity: 1; transform: none; }
 [data-passo="2"] .tira { opacity: .13; transform: translateY(calc((var(--i) + 1) * var(--passo))) scale(.94); }

@@ -98,7 +98,7 @@ class ArticleController:
     def save_new(self, source_id: int, articles: list[NewArticle], notify: bool) -> list[Article]:
         """Grava as notícias ainda desconhecidas e devolve apenas elas.
 
-        As notícias e o aviso pendente são gravados na mesma transação.
+        As notícias e os avisos pendentes, um por notícia, são gravados na mesma transação.
         """
         if not articles:
             return []
@@ -113,7 +113,7 @@ class ArticleController:
 
         if saved and notify:
             oldest_first = sorted(saved, key=lambda a: (a.published_at, a.id))
-            self.session.add(Delivery(payload={"article_ids": [a.id for a in oldest_first]}))
+            self.session.add_all(Delivery(payload={"article_ids": [a.id]}) for a in oldest_first)
 
         self.session.commit()
         return saved
