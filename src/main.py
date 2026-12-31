@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from src.config import configure_logging
-from src.services import article, health, job, page, source
+from src.services import article, health, job, page, source, test_panel
 
 TAGS = [
     {"name": "Notícias", "description": "Consulta das notícias de política."},
@@ -74,7 +74,7 @@ async def handle_invalid_request(request: Request, error: RequestValidationError
     return await request_validation_exception_handler(request, error)
 
 
-for module in (article, source, job, health, page):
+for module in (article, source, job, health, page, test_panel):
     app.include_router(module.router)
 
 WEB = Path(__file__).parents[1] / "web"

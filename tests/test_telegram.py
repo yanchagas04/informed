@@ -23,7 +23,6 @@ def make_settings(**changes: object) -> Settings:
         "site_url": "https://informed.test/",
         "telegram_bot_token": SecretStr(TOKEN),
         "telegram_chat_id": "@canal",
-        "notification_limit": 5,
     }
     return Settings(_env_file=None, **(values | changes))
 
@@ -130,29 +129,14 @@ def test_refused_image_is_sent_without_it(session: Session) -> None:
     assert (delivery.status, delivery.attempts) == (DeliveryStatus.SENT, 1)
 
 
-def test_limit_counts_the_whole_round(session: Session) -> None:
+def test_every_new_article_gets_its_own_message(session: Session) -> None:
     queue(session, "g1", "a", "b", "c", "d")
     queue(session, "estadao", "e", "f")
     telegram = FakeTelegram()
 
     send_pending(session, telegram.client, make_settings())
 
-    [message] = telegram.messages
-    assert message["rich_message"] == {
-        "html": "<h2>6 notícias novas</h2><ul><li>G1: 4</li><li>Estadão: 2</li></ul>"
-    }
-    [[button]] = message["reply_markup"]["inline_keyboard"]
-    assert button == {"text": "Ver notícias", "url": "https://informed.test/noticias"}
-
-
-def test_up_to_the_limit_stays_separate(session: Session) -> None:
-    queue(session, "g1", "a", "b", "c")
-    queue(session, "estadao", "d", "e")
-    telegram = FakeTelegram()
-
-    send_pending(session, telegram.client, make_settings())
-
-    assert len(telegram.messages) == 5
+    assert len(telegram.messages) == 6
 
 
 def test_failure_repeats_only_what_failed(session: Session) -> None:

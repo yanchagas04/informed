@@ -124,7 +124,8 @@ templates.env.tests["web_url"] = is_web_url
 
 
 def set_site_url(request: Request, settings: Annotated[Settings, Depends(get_settings)]) -> None:
-    """Endereço público do site, para as tags da prévia de link."""
+    """Endereço público do site, para as tags da prévia de link, e o modo de teste."""
+    request.state.test_mode = settings.test_mode
     request.state.site_url = (settings.site_url or str(request.base_url)).rstrip("/")
 
 
@@ -219,9 +220,14 @@ def show_article(
     request: Request,
     articles: Articles,
     article_id: Annotated[int, Path(ge=1, le=MAX_ID)],
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> HTMLResponse:
+    article = get_article(articles, article_id)
+    share_text = f"{article.title}\n{request.state.site_url}/noticia/{article.id}"
+    if settings.telegram_url:
+        share_text += f"\n\nEntre no nosso canal no Telegram: {settings.telegram_url}"
     return templates.TemplateResponse(
-        request, "article.html", {"article": get_article(articles, article_id)}
+        request, "article.html", {"article": article, "share_text": share_text}
     )
 
 

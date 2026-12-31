@@ -23,8 +23,8 @@ a { color: var(--acao); text-underline-offset: .2em; }
 h1, h2, h3 { text-wrap: balance; overflow-wrap: break-word; }
 h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1.02; letter-spacing: -.025em; }
 
-/* Amarelo com contorno de tinta: só o amarelo não teria contraste no fundo claro. */
-:focus-visible { outline: 3px solid var(--amarelo); box-shadow: 0 0 0 6px var(--tinta); }
+/* Quem navega pelo teclado precisa ver onde está. */
+:focus-visible { outline: 2px solid var(--acao); outline-offset: 2px; }
 
 .botao {
   display: inline-flex; align-items: center; min-height: 3rem; padding: .5rem 1.5rem;
@@ -35,6 +35,9 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 }
 .botao:hover { background-size: 100% 100%; }
 .botao:active { transform: scale(.96); }
+.botao[hidden] { display: none; }
+.botao-contorno { background-color: transparent; box-shadow: inset 0 0 0 2px var(--acao); color: var(--acao); }
+.botao-contorno:hover { color: var(--papel); }
 
 /* Links soltos: o sublinhado se redesenha da esquerda para a direita. */
 .acoes a:not(.botao), .limpar, .paginas > a, .topo nav a, .noticia h3 span {
@@ -121,8 +124,8 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .noticia h3 a:visited { color: var(--tinta-suave); }
 .noticia h3 a::after { content: ""; position: absolute; inset: .5rem -.6rem; } /* a linha toda é clicável */
 .noticia:hover h3 span { background-size: 100% 2px; }
-.noticia h3 a:focus-visible { outline: 0; box-shadow: none; }
-.noticia h3 a:focus-visible::after { outline: 3px solid var(--amarelo); outline-offset: -3px; box-shadow: 0 0 0 3px var(--tinta); }
+.noticia h3 a:focus-visible { outline: 0; }
+.noticia h3 a:focus-visible::after { outline: 2px solid var(--acao); outline-offset: -2px; }
 .resumo {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
   margin-top: .4rem; max-width: 42rem; line-height: 1.4; color: var(--tinta-suave);
@@ -176,6 +179,67 @@ h1 { font-weight: 700; font-size: clamp(2.25rem, 4.6vw, 3.75rem); line-height: 1
 .lide { margin-top: 1.25rem; max-width: 40rem; font-size: 1.25rem; line-height: 1.5; }
 .acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; margin-top: 2rem; }
 .acoes a:not(.botao) { padding-block: .6rem; }
+
+/* Painel do modo de teste (test_panel.html). */
+.teste-botao { position: fixed; right: 1rem; bottom: 1rem; z-index: 2; box-shadow: 0 .5rem 1.5rem rgb(0 0 0 / .3); }
+.teste-painel {
+  position: fixed; inset: auto 1rem 5rem auto; margin: 0;
+  width: min(22rem, 100% - 2rem); max-height: calc(100dvh - 11rem); overflow: auto; padding: 1.25rem;
+  border: 1px solid var(--fio); background: var(--papel); color: var(--tinta);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / .35);
+}
+.teste-painel h2 { margin-bottom: 1rem; font-size: 1.25rem; line-height: 1.2; }
+.teste-painel form { display: grid; gap: .75rem; }
+.teste-painel .botao { justify-content: center; }
+.teste-painel label { font-weight: 500; }
+.teste-painel textarea { width: 100%; padding: .5rem; border: 1px solid var(--tinta); background: var(--papel); color: inherit; font: inherit; resize: vertical; }
+
+/* O painel sobe do botão, como o menu do celular desce do dele. */
+.teste-painel, .teste-aviso {
+  transform-origin: bottom right;
+  transition: opacity .2s, transform .3s cubic-bezier(.3, 1.3, .5, 1), display .3s allow-discrete, overlay .3s allow-discrete;
+}
+.teste-painel:not(:popover-open), .teste-aviso:not(:popover-open) { opacity: 0; transform: translateY(.75rem) scale(.9); }
+@starting-style {
+  .teste-painel:popover-open, .teste-aviso:popover-open { opacity: 0; transform: translateY(.75rem) scale(.9); }
+}
+
+/* Aviso do envio: mesma largura do painel. */
+.teste-aviso {
+  position: fixed; inset: auto 1rem 5rem auto; margin: 0;
+  width: min(22rem, 100% - 2rem); overflow: hidden; padding: 1rem 1.25rem;
+  border: 1px solid var(--fio); background: var(--papel); color: var(--tinta);
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / .35);
+}
+.teste-aviso:popover-open { display: flex; align-items: center; gap: .75rem; }
+.teste-aviso p { position: relative; min-width: 0; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+/* Enche até quase o fim enquanto espera e completa quando a resposta chega. */
+.teste-aviso-cheio {
+  position: absolute; inset: 0; transform-origin: left; transform: scaleX(0);
+  background: color-mix(in srgb, var(--acao) 18%, var(--papel));
+}
+.teste-aviso[data-state="sending"] .teste-aviso-cheio { transform: scaleX(.9); transition: transform 6s cubic-bezier(.1, .8, .2, 1); }
+.teste-aviso:is([data-state="done"], [data-state="error"]) .teste-aviso-cheio { transform: none; transition: transform .3s ease-out; }
+.teste-aviso svg { position: relative; flex: none; fill: none; stroke: var(--acao); stroke-width: 2.5; }
+.teste-aviso circle { opacity: .35; }
+.teste-aviso path { stroke-dasharray: 24; stroke-dashoffset: 24; opacity: 0; }
+.teste-aviso[data-state="done"] .certo, .teste-aviso[data-state="error"] .erro {
+  stroke-dashoffset: 0; opacity: 1; transition: stroke-dashoffset .4s .2s ease-out, opacity 0s .2s;
+}
+/* Enquanto envia, o círculo gira. */
+.teste-aviso[data-state="sending"] circle { opacity: 1; stroke-dasharray: 40 23; transform-origin: center; animation: girar .8s linear infinite; }
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* Botões quadrados, só com o ícone, e o de voltar acima do título. */
+.botao-icone { justify-content: center; width: 3rem; padding: 0; }
+.acoes { column-gap: .75rem; }
+.botao-icone svg, .voltar svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.botao-icone .cheio { fill: currentColor; stroke: none; }
+.voltar {
+  display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; margin-bottom: 1rem; padding-inline: .75rem 1rem;
+  border: 1px solid var(--fio); color: inherit; font-size: .9375rem; font-weight: 500; text-decoration: none;
+}
+.voltar:hover { border-color: var(--acao); color: var(--acao); }
 
 /* Avisos e erros */
 .recado { padding-block: 2.5rem; }

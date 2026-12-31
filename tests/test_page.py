@@ -19,7 +19,10 @@ TELEGRAM_URL = "https://t.me/canal_de_teste"
 
 def use_settings(telegram_url: str | None) -> None:
     settings = Settings(
-        database_url=SecretStr("x"), site_url="https://informed.test/", telegram_url=telegram_url
+        database_url=SecretStr("x"),
+        site_url="https://informed.test/",
+        telegram_url=telegram_url,
+        test_mode=False,
     )
     app.dependency_overrides[get_settings] = lambda: settings
 
@@ -187,6 +190,11 @@ def test_article_page_has_open_graph_and_original_link(
     url = f"https://informed.test/noticia/{article_id}"
     assert f'<meta property="og:url" content="{url}">' in page
     assert 'href="https://example.com/1">Ler a matéria original</a>' in page
+    assert (
+        f'data-text="Senado vota\n{url}\n\nEntre no nosso canal no Telegram: {TELEGRAM_URL}"'
+        in page
+    )
+    assert 'href="https://wa.me/?text=Senado%20vota%0Ahttps' in page
 
 
 @pytest.mark.parametrize("path", ["/", "/noticias", "/notificacoes"])

@@ -54,5 +54,6 @@
       <span>Criado por <strong>yanchagas04</strong><br>Ainda em desenvolvimento</span>
     </a>
   </footer>
+  {% if request.state.test_mode %}{% include "test_panel.html" %}{% endif %}
 </body>
 </html>
